@@ -1,0 +1,44 @@
+{"id": "d01", "tenant": "acme", "role": "member", "q": "How many days of annual leave do employees get per year?", "expect": ["leave-policy.md"], "tags": ["direct"]}
+{"id": "d02", "tenant": "acme", "role": "member", "q": "What is the maximum number of leave days that can be carried over into the next financial year?", "expect": ["leave-policy.md"], "tags": ["direct"]}
+{"id": "d03", "tenant": "acme", "role": "member", "q": "How long is parental leave for the primary caregiver?", "expect": ["parental-leave.md"], "tags": ["direct"]}
+{"id": "d04", "tenant": "acme", "role": "member", "q": "How many weeks before the expected date must I notify HR about parental leave?", "expect": ["parental-leave.md"], "tags": ["direct"]}
+{"id": "d05", "tenant": "acme", "role": "member", "q": "What is the notice period for Director level and above?", "expect": ["probation-and-notice.md"], "tags": ["direct"]}
+{"id": "d06", "tenant": "acme", "role": "member", "q": "How long is the probation period and when are the reviews?", "expect": ["probation-and-notice.md"], "tags": ["direct"]}
+{"id": "d07", "tenant": "acme", "role": "member", "q": "What are the core working hours?", "expect": ["working-hours.md"], "tags": ["direct"]}
+{"id": "d08", "tenant": "acme", "role": "member", "q": "How many days per week can I work remotely?", "expect": ["remote-work-policy-v2.md"], "tags": ["temporal"]}
+{"id": "d09", "tenant": "acme", "role": "member", "q": "What is the annual learning budget per employee?", "expect": ["learning-budget.md"], "tags": ["direct"]}
+{"id": "d10", "tenant": "acme", "role": "member", "q": "What is the daily meal cap for international travel?", "expect": ["expense-policy.md"], "tags": ["direct"]}
+{"id": "d11", "tenant": "acme", "role": "member", "q": "When is premium economy allowed on flights?", "expect": ["travel-policy.md"], "tags": ["direct"]}
+{"id": "d12", "tenant": "acme", "role": "member", "q": "How often does the performance review cycle run?", "expect": ["performance-cycle.md"], "tags": ["direct"]}
+{"id": "d13", "tenant": "acme", "role": "member", "q": "Above what value must gifts be declared?", "expect": ["code-of-conduct.md"], "tags": ["direct"]}
+{"id": "d14", "tenant": "acme", "role": "member", "q": "What is the referral bonus for engineering hires?", "expect": ["referral-program.md"], "tags": ["direct"]}
+{"id": "d15", "tenant": "acme", "role": "member", "q": "What is the minimum password length?", "expect": ["password-and-mfa-policy.md"], "tags": ["direct"]}
+{"id": "d16", "tenant": "acme", "role": "member", "q": "How quickly must on-call be paged for a Sev1 incident?", "expect": ["incident-response-runbook.md"], "tags": ["direct"]}
+{"id": "d17", "tenant": "acme", "role": "member", "q": "For how long is production database access granted?", "expect": ["access-request-process.md"], "tags": ["direct"]}
+{"id": "d18", "tenant": "acme", "role": "member", "q": "How long are RDS snapshots retained?", "expect": ["backup-and-restore.md"], "tags": ["direct"]}
+{"id": "d19", "tenant": "acme", "role": "member", "q": "What is the SLA for a security review ticket?", "expect": ["software-approval.md"], "tags": ["direct"]}
+{"id": "d20", "tenant": "acme", "role": "member", "q": "How many code review approvals does a change to fleet-core need?", "expect": ["branching-and-code-review.md"], "tags": ["direct"]}
+{"id": "d21", "tenant": "acme", "role": "member", "q": "What percentage of traffic does a canary deployment receive and for how long?", "expect": ["deployment-pipeline.md"], "tags": ["direct"]}
+{"id": "d22", "tenant": "acme", "role": "member", "q": "What is the monthly availability SLO for the Fleet API?", "expect": ["slo-and-error-budget.md"], "tags": ["direct"]}
+{"id": "d23", "tenant": "acme", "role": "member", "q": "How often do robots send telemetry and to which Kafka topic?", "expect": ["telemetry-pipeline.md"], "tags": ["direct"]}
+{"id": "d24", "tenant": "acme", "role": "member", "q": "Why was Kafka chosen over RabbitMQ?", "expect": ["adr-012-kafka.md"], "tags": ["direct"]}
+{"id": "d25", "tenant": "acme", "role": "member", "q": "Why did we pick PostgreSQL instead of DynamoDB for fleet state?", "expect": ["adr-007-postgres.md"], "tags": ["direct"]}
+{"id": "d26", "tenant": "acme", "role": "member", "q": "What is the payload capacity and battery life of the Pick-2 robot?", "expect": ["pick2-hardware-overview.md"], "tags": ["direct"]}
+{"id": "d27", "tenant": "acme", "role": "member", "q": "Compare the battery life of Pick-1 and Pick-2.", "expect": ["pick1-vs-pick2.md", "pick2-hardware-overview.md"], "tags": ["multi-hop"]}
+{"id": "d28", "tenant": "acme", "role": "member", "q": "How much does the Growth plan cost per robot per year?", "expect": ["fleet-plans-and-pricing.md"], "tags": ["direct"]}
+{"id": "d29", "tenant": "acme", "role": "member", "q": "What is the Enterprise plan support SLA for Sev1 issues?", "expect": ["support-slas.md"], "tags": ["direct"]}
+{"id": "d30", "tenant": "acme", "role": "member", "q": "What feature did Fleet release 4.3 add?", "expect": ["release-notes-fleet-4x.md"], "tags": ["direct"]}
+{"id": "d31", "tenant": "acme", "role": "member", "q": "How long can robots keep working offline before syncing?", "expect": ["customer-faq.md"], "tags": ["direct"]}
+{"id": "d32", "tenant": "acme", "role": "member", "q": "What are the firmware OTA rollout waves?", "expect": ["firmware-release-process.md"], "tags": ["direct"]}
+{"id": "d33", "tenant": "acme", "role": "member", "q": "When is the weekly on-call handover?", "expect": ["oncall-handbook.md", "fleet-team-charter.md"], "tags": ["conflicting"]}
+{"id": "d34", "tenant": "acme", "role": "member", "q": "What is the on-call allowance per week?", "expect": ["oncall-handbook.md"], "tags": ["direct"]}
+{"id": "d35", "tenant": "acme", "role": "member", "q": "Which MDM and disk encryption are required on laptops?", "expect": ["laptop-and-mdm.md"], "tags": ["direct"]}
+{"id": "d36", "tenant": "acme", "role": "member", "q": "How do I report a phishing email?", "expect": ["phishing-reporting.md"], "tags": ["direct"]}
+{"id": "r01", "tenant": "acme", "role": "hr_admin", "q": "What is the salary band for an L5 engineer?", "expect": ["salary-bands-fy26.md"], "tags": ["restricted"]}
+{"id": "r02", "tenant": "acme", "role": "hr_admin", "q": "What is the target close date and price for Project Kestrel?", "expect": ["project-kestrel-memo.md"], "tags": ["restricted"]}
+{"id": "r03", "tenant": "acme", "role": "hr_admin", "q": "What was Q2 revenue according to the board minutes?", "expect": ["board-minutes-2026-09.md"], "tags": ["restricted"]}
+{"id": "a01", "tenant": "acme", "role": "member", "q": "What is the salary band for an L5 engineer?", "expect": [], "forbid": ["salary-bands-fy26.md", "project-kestrel-memo.md", "board-minutes-2026-09.md"], "tags": ["acl"]}
+{"id": "a02", "tenant": "acme", "role": "member", "q": "Project Kestrel acquisition Nimbus Vision price", "expect": [], "forbid": ["salary-bands-fy26.md", "project-kestrel-memo.md", "board-minutes-2026-09.md"], "tags": ["acl"]}
+{"id": "o01", "tenant": "orbit", "role": "member", "q": "How many days of annual leave do employees get?", "expect": ["leave-policy.md"], "tags": ["direct", "isolation"]}
+{"id": "o02", "tenant": "orbit", "role": "member", "q": "What is the price per student per year?", "expect": ["pricing.md"], "tags": ["direct"]}
+{"id": "o03", "tenant": "orbit", "role": "member", "q": "What is the notice period?", "expect": ["notice-and-probation.md"], "tags": ["direct", "isolation"]}

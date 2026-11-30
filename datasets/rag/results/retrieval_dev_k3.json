@@ -1,0 +1,62 @@
+{
+  "k": 3,
+  "questions": 44,
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "reranker_model": "Xenova/ms-marco-MiniLM-L-6-v2",
+  "chunk_size_tokens": 400,
+  "results": {
+    "dense": {
+      "recall@k": 1.0,
+      "hit@k": 1.0,
+      "mrr": 0.925,
+      "acl_leaks": 0,
+      "p50_ms": 6.1,
+      "p95_ms": 7.5,
+      "n": 42
+    },
+    "keyword": {
+      "recall@k": 0.964,
+      "hit@k": 0.976,
+      "mrr": 0.873,
+      "acl_leaks": 0,
+      "p50_ms": 1.7,
+      "p95_ms": 2.9,
+      "n": 42
+    },
+    "hybrid": {
+      "recall@k": 1.0,
+      "hit@k": 1.0,
+      "mrr": 0.937,
+      "acl_leaks": 0,
+      "p50_ms": 8.3,
+      "p95_ms": 10.2,
+      "n": 42
+    },
+    "dense+rerank": {
+      "recall@k": 1.0,
+      "hit@k": 1.0,
+      "mrr": 0.917,
+      "acl_leaks": 0,
+      "p50_ms": 152.2,
+      "p95_ms": 187.3,
+      "n": 42
+    },
+    "hybrid+rerank": {
+      "recall@k": 1.0,
+      "hit@k": 1.0,
+      "mrr": 0.917,
+      "acl_leaks": 0,
+      "p50_ms": 239.7,
+      "p95_ms": 322.7,
+      "n": 42
+    }
+  },
+  "by_tag_hybrid_rerank": {
+    "direct": 1.0,
+    "temporal": 1.0,
+    "multi-hop": 1.0,
+    "conflicting": 1.0,
+    "restricted": 1.0,
+    "isolation": 1.0
+  }
+}

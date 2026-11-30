@@ -3,10 +3,15 @@
 Multi-tenant RAG platform: companies upload documents, employees ask questions, get grounded answers with citations.
 Target roles: AI Engineer / Applied AI / LLM Engineer. Also proves Python + FastAPI depth.
 
-## Stack (decided 2026-11-28 — MVP)
+## Stack (decided 2026-11-28, refined 2026-11-30 — MVP)
 Python 3.12, FastAPI, PostgreSQL + **pgvector** (vectors, HNSW) + Postgres full-text (keyword), SQLAlchemy 2 + Alembic,
-Redis + simple background worker, Claude API (generation), an embeddings model, a cross-encoder reranker,
-local disk / S3 for files, minimal UI, structured logs + OpenTelemetry, Docker Compose, AWS (ECS or EC2 + RDS + S3), pytest.
+**Postgres-backed job queue** (`FOR UPDATE SKIP LOCKED`; Redis deferred to M7 for cache/rate limits), Claude API (generation),
+**fastembed** local ONNX models (BAAI/bge-small-en-v1.5 384-d embeddings; Xenova/ms-marco-MiniLM-L-6-v2 cross-encoder reranker;
+`fake` providers for tests), local disk / S3 for files, minimal UI, structured logs + OpenTelemetry, Docker Compose,
+AWS (ECS or EC2 + RDS + S3), pytest (own `*_test` database, migrations applied, tables truncated per test).
+
+Status: M1 ✅ M2 ✅ M3 ✅ (2026-11-30). Dev retrieval eval (44 q, k=5): hybrid recall 1.000 / MRR 0.937; keyword 0.976 after
+switching to OR-of-terms tsquery (was 0.333 with AND). Dev set is saturated → M5 needs harder questions.
 
 Why pgvector (not Qdrant): one database → document + vector deletes are transactional (no stale chunks), tenant isolation
 via SQL + row-level security, hybrid search in one place, one fewer service to run and pay for. Retrieval sits behind a
