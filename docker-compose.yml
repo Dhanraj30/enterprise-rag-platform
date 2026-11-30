@@ -1,3 +1,10 @@
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-dev}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-contextiq}:${POSTGRES_PASSWORD:-contextiq}@db:5432/${POSTGRES_DB:-contextiq}
+  DATA_DIR: /code/data
+  FASTEMBED_CACHE_PATH: /code/data/models
+
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -17,18 +24,29 @@ services:
 
   api:
     build: .
-    environment:
-      APP_ENV: ${APP_ENV:-dev}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-contextiq}:${POSTGRES_PASSWORD:-contextiq}@db:5432/${POSTGRES_DB:-contextiq}
+    environment: *app-env
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
     volumes:
-      - ./app:/code/app   # live reload in dev
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+      - ./app:/code/app # live reload in dev
+      - appdata:/code/data # uploaded files + model cache
+    # Migrations run before the server starts, so the schema always matches the code that is about to serve.
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
+
+  worker:
+    build: .
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./app:/code/app
+      - appdata:/code/data
+    command: ["python", "-m", "app.worker"]
 
 volumes:
   pgdata:
+  appdata:

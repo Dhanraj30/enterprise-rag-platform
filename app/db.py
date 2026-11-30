@@ -8,7 +8,6 @@ Lifecycle:
 
 from collections.abc import AsyncIterator
 
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -22,7 +21,7 @@ SessionLocal: async_sessionmaker[AsyncSession] | None = None
 
 
 async def init_engine(url: str) -> None:
-    """Create the connection pool and make sure the pgvector extension exists."""
+    """Create the connection pool. Schema (including the pgvector extension) is owned by Alembic migrations."""
     global engine, SessionLocal
 
     engine = create_async_engine(
@@ -38,11 +37,6 @@ async def init_engine(url: str) -> None:
     # expire_on_commit=False: after commit, objects keep their loaded attributes instead of
     # being re-fetched lazily. Lazy loads are implicit I/O, which async code cannot do.
     SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
-
-    # engine.begin() = connection + transaction, committed when the block exits cleanly.
-    # Idempotent, so it is safe to run on every startup (local, CI, prod).
-    async with engine.begin() as conn:
-        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
 
 
 async def dispose_engine() -> None:

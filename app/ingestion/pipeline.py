@@ -1,0 +1,78 @@
+"""The ingestion pipeline for one document version: bytes → blocks → chunks → embeddings → rows.
+
+Atomicity rule (spec 6.1 step 10): a version is marked indexed only when *all* its chunks are stored, in the
+same transaction. Either the whole version becomes searchable or none of it does. Re-running the pipeline for a
+version is safe: existing chunks are deleted first, so a retried job cannot produce duplicates.
+"""
+
+import asyncio
+import logging
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.config import get_settings
+from app.embeddings import EmbeddingProvider
+from app.ingestion.chunking import chunk_blocks
+from app.ingestion.parsers import parse
+from app.models import Chunk, DocumentStatus, DocumentVersion
+from app.storage import FileStorage
+
+log = logging.getLogger(__name__)
+
+EMBED_BATCH = 64
+
+
+async def ingest_version(
+    session: AsyncSession,
+    storage: FileStorage,
+    embedder: EmbeddingProvider,
+    version_id: UUID,
+) -> int:
+    """Index one document version. Returns the number of chunks written. Raises on any failure."""
+    settings = get_settings()
+    version = await session.scalar(
+        select(DocumentVersion).options(selectinload(DocumentVersion.document)).where(DocumentVersion.id == version_id)
+    )
+    if version is None:
+        raise LookupError(f"document version {version_id} not found")
+    document = version.document
+
+    # 1. bytes → blocks → chunk drafts (pure CPU; parsing is fast enough to stay on the loop for now)
+    data = await storage.get(version.object_key)
+    blocks = parse(data, document.mime_type)
+    drafts = chunk_blocks(blocks, size=settings.chunk_size_tokens, overlap=settings.chunk_overlap_tokens)
+    if not drafts:
+        raise ValueError("document produced no text chunks")
+
+    # 2. embeddings, batched, off the event loop (ONNX inference is CPU-bound and synchronous)
+    vectors: list[list[float]] = []
+    for i in range(0, len(drafts), EMBED_BATCH):
+        batch = [d.text for d in drafts[i : i + EMBED_BATCH]]
+        vectors.extend(await asyncio.to_thread(embedder.embed_documents, batch))
+    if any(len(v) != embedder.dim for v in vectors):
+        raise ValueError(f"embedding dimension mismatch; expected {embedder.dim}")
+
+    # 3. one transaction: replace chunks, mark indexed
+    await session.execute(delete(Chunk).where(Chunk.document_version_id == version.id))
+    session.add_all(
+        Chunk(
+            tenant_id=document.tenant_id,
+            document_version_id=version.id,
+            chunk_index=d.index,
+            text=d.text,
+            token_count=d.token_count,
+            page_number=d.page_number,
+            section_path=d.section_path,
+            embedding=vec,
+        )
+        for d, vec in zip(drafts, vectors, strict=True)
+    )
+    version.indexed_at = datetime.now(UTC)
+    document.status = DocumentStatus.INDEXED
+    await session.commit()
+    log.info("indexed version %s (%s): %d chunks", version.id, document.title, len(drafts))
+    return len(drafts)
