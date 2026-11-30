@@ -1,0 +1,44 @@
+# Enterprise AI Knowledge Platform (Flagship 1)
+
+Multi-tenant RAG platform: companies upload documents, employees ask questions, get grounded answers with citations.
+Target roles: AI Engineer / Applied AI / LLM Engineer. Also proves Python + FastAPI depth.
+
+## Stack (decided 2026-11-28 — MVP)
+Python 3.12, FastAPI, PostgreSQL + **pgvector** (vectors, HNSW) + Postgres full-text (keyword), SQLAlchemy 2 + Alembic,
+Redis + simple background worker, Claude API (generation), an embeddings model, a cross-encoder reranker,
+local disk / S3 for files, minimal UI, structured logs + OpenTelemetry, Docker Compose, AWS (ECS or EC2 + RDS + S3), pytest.
+
+Why pgvector (not Qdrant): one database → document + vector deletes are transactional (no stale chunks), tenant isolation
+via SQL + row-level security, hybrid search in one place, one fewer service to run and pay for. Retrieval sits behind a
+`VectorStore` interface so a dedicated vector DB can be swapped in later.
+
+## Scope cuts — scale-up options, NOT in the MVP
+Add only when a measured need appears (big data, latency, product UI, team). Full table: spec section 4.2.
+Qdrant / dedicated vector DB · Next.js UI · MinIO · Langfuse · Celery · Terraform · Ragas/DeepEval · Kafka · GraphRAG/Neo4j ·
+GitHub/Jira/Slack connectors. Do not add these before the MVP vertical slice works and has eval numbers.
+
+## Milestones (each ships something)
+1. Skeleton: FastAPI + Postgres/pgvector in Docker Compose, health check, pytest, CI on GitHub Actions.
+2. Ingestion: upload PDF/MD/DOCX → parse → chunk → embed → store, as a background job with retries. Tenant isolation (tenant_id on every row + auth).
+3. Retrieval: vector search, keyword search, hybrid fusion (RRF), then reranking. Compare them on a small labeled set.
+4. Generation: context assembly within a token budget, grounded answers with citations, "I don't know" when retrieval is weak.
+5. Evaluation: golden Q&A set; measure recall@k, answer faithfulness, latency p50/p95, cost per query. Save results per run.
+6. Agentic: a query planner that decomposes multi-part questions and uses tools (search, filter by doc/date).
+7. Guardrails & ops: prompt-injection defenses for document content, rate limiting per tenant, tracing, dashboards.
+8. Deploy: AWS, a public demo with sample docs, README with architecture diagram + eval numbers.
+
+## Learning goals
+Embeddings, chunking trade-offs, hybrid retrieval, reranking, context engineering, evals, prompt injection, cost/latency tuning.
+
+## Project learning notes (required, every session)
+We build and learn at the same time. Learning notes live in
+`../learning/ai-engineering/project-learning/enterprise-rag-platform/` (not in this repo).
+- Claude writes all the code; the user learns from the notes. So notes are the primary teaching surface.
+- While building: explain each new concept briefly before using it (what it is, why we need it, alternatives).
+- End of every session that introduced something new: write or update a note there, copied from `_TEMPLATE.md`,
+  named `NN-<topic>.md`. Link to the real files/lines in this project. Only measured numbers.
+- Then tick the concept checklist and add a row to the session log in that folder's `README.md`.
+- Full spec: `ContextIQ_Claude (1).md` (section 10 = skills checklist).
+
+## Resume bullet (fill in ONLY with measured numbers after milestone 5)
+"Built a multi-tenant RAG platform (FastAPI, pgvector, hybrid search + reranking) achieving __ recall@5 and __ ms p95 on a __-question eval set."
