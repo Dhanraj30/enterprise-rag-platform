@@ -10,8 +10,13 @@ Python 3.12, FastAPI, PostgreSQL + **pgvector** (vectors, HNSW) + Postgres full-
 `fake` providers for tests), local disk / S3 for files, minimal UI, structured logs + OpenTelemetry, Docker Compose,
 AWS (ECS or EC2 + RDS + S3), pytest (own `*_test` database, migrations applied, tables truncated per test).
 
-Status: M1 ✅ M2 ✅ M3 ✅ (2026-11-30). Dev retrieval eval (44 q, k=5): hybrid recall 1.000 / MRR 0.937; keyword 0.976 after
-switching to OR-of-terms tsquery (was 0.333 with AND). Dev set is saturated → M5 needs harder questions.
+Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ (2026-12-02; live LLM numbers pending a key). Dev retrieval eval (44 q, k=5): hybrid recall
+1.000 / MRR 0.937; keyword 0.976 after OR-of-terms tsquery (was 0.333 with AND). Dev set saturated → M5 needs harder questions.
+
+LLM (M4): `LLMProvider` adapter — Anthropic SDK (claude-haiku-5-5, effort low, cached system prompt) · OpenAI-compatible client
+for Groq (dev default, free) / Gemini / Ollama · fake for tests. Strict JSON answer; citations validated server-side; uncited
+answers → abstention; weak-evidence gate before the LLM. `query_logs` records tokens/cost/latency per question.
+Ask before any run that costs money (Anthropic). Never claim live numbers that were not measured.
 
 Why pgvector (not Qdrant): one database → document + vector deletes are transactional (no stale chunks), tenant isolation
 via SQL + row-level security, hybrid search in one place, one fewer service to run and pay for. Retrieval sits behind a

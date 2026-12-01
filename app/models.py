@@ -14,9 +14,11 @@ from datetime import datetime
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Computed,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -203,6 +205,36 @@ class IngestionJob(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     document_version: Mapped[DocumentVersion] = relationship()
+
+
+class QueryLog(Base):
+    """One row per /ask call: what was asked, whether we abstained, what it cost. Feeds M5's cost/latency metrics
+    and ops dashboards. The question is stored (truncated) because error analysis needs it; redact in M7 if required."""
+
+    __tablename__ = "query_logs"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    api_key_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    question: Mapped[str] = mapped_column(String(2000), nullable=False)
+    mode: Mapped[str] = mapped_column(String(20), nullable=False)
+    abstained: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    abstain_reason: Mapped[str | None] = mapped_column(String(40))
+    citation_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    dropped_citation_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    hits_considered: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    best_score: Mapped[float | None] = mapped_column(Float)
+    llm_provider: Mapped[str | None] = mapped_column(String(30))
+    llm_model: Mapped[str | None] = mapped_column(String(100))
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cost_usd: Mapped[float | None] = mapped_column(Float)
+    retrieval_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    llm_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    total_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    created_at: Mapped[datetime] = created_at_col()
 
 
 class Chunk(Base):

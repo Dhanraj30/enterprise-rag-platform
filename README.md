@@ -34,7 +34,7 @@ uv run ruff check . && uv run ruff format .
 | 1 | Skeleton: FastAPI + pgvector in Compose, health check, tests, CI | ✅ |
 | 2 | Ingestion: upload → parse → chunk → embed → store, background worker (Postgres queue, retries), tenant isolation | ✅ |
 | 3 | Retrieval: dense, keyword, hybrid (RRF), reranking, measured comparison | ✅ |
-| 4 | Generation: grounded answers with citations, abstention | ⏳ |
+| 4 | Generation: provider adapter (Groq / Gemini / Ollama / Claude), context budget + trace, server-validated citations, abstention | ✅ (live numbers pending an API key) |
 | 5 | Evaluation: golden set, recall@k, faithfulness, latency, cost | ⏳ |
 | 6 | Agentic query planning | ⏳ |
 | 7 | Guardrails & ops: prompt-injection defences, rate limits, tracing | ⏳ |
@@ -49,7 +49,15 @@ uv run python -m scripts.eval_retrieval    # recall@k / MRR / ACL leaks / latenc
 
 curl -s localhost:8000/search -H "X-API-Key: $ACME_KEY" -H 'content-type: application/json' \
   -d '{"query":"how many days of annual leave do I get?","mode":"hybrid","top_k":3}' | jq .
+
+# grounded answer with citations (needs LLM_PROVIDER + its key in .env; see .env.example)
+curl -s localhost:8000/ask -H "X-API-Key: $ACME_KEY" -H 'content-type: application/json' \
+  -d '{"question":"how many days of annual leave do I get?"}' | jq '{answer, abstained, citations: [.citations[].document_title], usage, latency_ms}'
 ```
+
+`/ask` returns the answer, validated citations (chunk → document/section/page/excerpt), any `dropped_citations` the
+model invented, the context trace (which chunks were included/excluded and why), token usage, cost and latency.
+Answers with no valid citation become abstentions by design.
 
 ## Retrieval numbers so far (dev set, 44 questions, k=5, local CPU)
 

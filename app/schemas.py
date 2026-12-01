@@ -83,3 +83,48 @@ class SearchResponse(BaseModel):
     reranked: bool
     hits: list[SearchHit]
     latency_ms: float
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    mode: str = Field(default="hybrid", pattern="^(dense|keyword|hybrid)$")
+    top_k: int = Field(default=8, ge=1, le=20)
+    include_trace: bool = True
+
+
+class CitationOut(BaseModel):
+    n: int
+    chunk_id: UUID
+    document_id: UUID
+    document_title: str
+    section_path: str | None
+    page_number: int | None
+    excerpt: str
+
+
+class ExcludedOut(BaseModel):
+    document_title: str
+    reason: str
+
+
+class ContextTraceOut(BaseModel):
+    included: list[int]
+    included_titles: list[str]
+    excluded: list[ExcludedOut]
+    budget_tokens: int
+    used_tokens: int
+
+
+class AskResponse(BaseModel):
+    question: str
+    answer: str
+    abstained: bool
+    abstain_reason: str | None
+    confidence: str
+    citations: list[CitationOut]
+    dropped_citations: list[int]
+    context: ContextTraceOut | None
+    provider: str | None
+    model: str | None
+    usage: dict[str, float | int | None]
+    latency_ms: dict[str, float]

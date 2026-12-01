@@ -7,7 +7,7 @@ from fastapi import FastAPI
 
 from app import db
 from app.config import get_settings
-from app.routers import documents, health, search
+from app.routers import ask, documents, health, search
 
 
 @asynccontextmanager
@@ -23,3 +23,4 @@ app = FastAPI(title="ContextIQ", version="0.1.0", lifespan=lifespan)
 app.include_router(health.router)
 app.include_router(documents.router)
 app.include_router(search.router)
+app.include_router(ask.router)

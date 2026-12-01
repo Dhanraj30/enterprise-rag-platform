@@ -4,6 +4,11 @@ x-app-env: &app-env
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-contextiq}:${POSTGRES_PASSWORD:-contextiq}@db:5432/${POSTGRES_DB:-contextiq}
   DATA_DIR: /code/data
   FASTEMBED_CACHE_PATH: /code/data/models
+  LLM_PROVIDER: ${LLM_PROVIDER:-groq}
+  LLM_MODEL: ${LLM_MODEL:-}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
 
 services:
   db:

@@ -31,6 +31,7 @@ TEST_DB_NAME = _DB_NAME if _DB_NAME.endswith("_test") else f"{_DB_NAME}_test"
 os.environ["DATABASE_URL"] = f"{_ADMIN_URL}/{TEST_DB_NAME}"
 os.environ["EMBEDDING_PROVIDER"] = "fake"
 os.environ["RERANKER_PROVIDER"] = "fake"
+os.environ["LLM_PROVIDER"] = "fake"
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="contextiq-test-")
 
 from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402

@@ -39,6 +39,28 @@ class Settings(BaseSettings):
     # Worker
     worker_poll_seconds: float = 2.0
 
+    # LLM for answer generation. Keys are read only for the selected provider.
+    #   groq      free tier, fast, OpenAI-compatible (GROQ_API_KEY)
+    #   gemini    free tier via Google's OpenAI-compatible endpoint (GEMINI_API_KEY)
+    #   ollama    local models, no key (LLM_BASE_URL defaults to http://localhost:11434/v1)
+    #   anthropic Claude via the official SDK (ANTHROPIC_API_KEY); default model claude-haiku-5-5
+    #   openai_compat any other OpenAI-style endpoint (LLM_BASE_URL + LLM_API_KEY + LLM_MODEL)
+    #   fake      deterministic, offline (tests)
+    llm_provider: Literal["groq", "gemini", "ollama", "anthropic", "openai_compat", "fake"] = "groq"
+    llm_model: str | None = None  # provider default when unset
+    llm_base_url: str | None = None
+    llm_api_key: str | None = None
+    groq_api_key: str | None = None
+    gemini_api_key: str | None = None
+    anthropic_api_key: str | None = None
+    llm_input_usd_per_m: float | None = None  # price per 1M input tokens, for cost-per-query; None = unknown/free
+    llm_output_usd_per_m: float | None = None
+
+    # Generation / context engineering
+    max_context_tokens: int = 3000  # evidence budget handed to the model
+    max_answer_tokens: int = 600
+    abstain_min_score: float = 0.0  # best reranker score below this → abstain without calling the LLM
+
 
 @lru_cache
 def get_settings() -> Settings:
