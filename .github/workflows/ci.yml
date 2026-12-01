@@ -21,6 +21,9 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       DATABASE_URL: postgresql+asyncpg://contextiq:contextiq@localhost:5432/contextiq
+      EMBEDDING_PROVIDER: fake
+      RERANKER_PROVIDER: fake
+      LLM_PROVIDER: fake
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -28,4 +31,22 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen
       - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      # Schema drift guard: models must be fully described by the committed migrations.
+      - run: uv run alembic upgrade head && uv run alembic check
       - run: uv run pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: contextiq:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

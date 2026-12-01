@@ -43,9 +43,10 @@ uv run ruff check . && uv run ruff format .
 ## Try it
 
 ```bash
-uv run python -m scripts.seed              # demo tenants + API keys → data/seed-keys.json
-uv run python -m scripts.ingest_corpus     # 53 synthetic docs for two tenants → 500 chunks (~8 s on a laptop)
-uv run python -m scripts.eval_retrieval    # recall@k / MRR / ACL leaks / latency per retrieval config
+uv run python -m scripts.seed                   # demo tenants + API keys → data/seed-keys.json
+uv run python -m scripts.build_corpus_formats   # render HR → DOCX, engineering → PDF from Markdown sources
+uv run python -m scripts.ingest_corpus          # 130 docs / 3 tenants → 792 chunks (~31 s on a laptop)
+uv run python -m scripts.eval_retrieval         # recall@k / MRR / ACL leaks / latency per retrieval config
 
 curl -s localhost:8000/search -H "X-API-Key: $ACME_KEY" -H 'content-type: application/json' \
   -d '{"query":"how many days of annual leave do I get?","mode":"hybrid","top_k":3}' | jq .
@@ -59,17 +60,35 @@ curl -s localhost:8000/ask -H "X-API-Key: $ACME_KEY" -H 'content-type: applicati
 model invented, the context trace (which chunks were included/excluded and why), token usage, cost and latency.
 Answers with no valid citation become abstentions by design.
 
-## Retrieval numbers so far (dev set, 44 questions, k=5, local CPU)
+## Corpus
+
+Synthetic but production-shaped, designed for evaluation (`datasets/corpus/DESIGN*.md` are the ground truth):
+**130 documents, 3 tenants, 3 formats** (63 PDF, 15 DOCX, 52 Markdown) → 792 chunks. Includes a 4,500-word handbook,
+policy versions that supersede each other, near-duplicate summaries, 30 templated meeting notes with planted decisions,
+12 incident postmortems, 8 runbooks, restricted documents, and a third tenant that appears only in another tenant's
+confidential memo (cross-tenant leak test). `scripts/build_corpus_formats.py` renders DOCX/PDF from Markdown sources.
+
+## Retrieval numbers (dev set, 61 questions, 130-doc corpus, k=5, local CPU)
 
 | config | recall@5 | MRR | ACL leaks | p50 ms | p95 ms |
 |---|---|---|---|---|---|
-| dense (bge-small-en-v1.5, HNSW) | 1.000 | 0.925 | 0 | 5.8 | 8.2 |
-| keyword (Postgres FTS, OR terms) | 0.976 | 0.873 | 0 | 1.4 | 2.2 |
-| hybrid (RRF) | 1.000 | 0.937 | 0 | 7.6 | 9.2 |
-| hybrid + cross-encoder rerank (top 30) | 1.000 | 0.917 | 0 | 154.4 | 185.9 |
+| dense (bge-small-en-v1.5, HNSW) | 0.905 | 0.764 | 0 | 6.8 | 8.0 |
+| keyword (Postgres FTS, OR terms) | 0.862 | 0.608 | 0 | 2.2 | 5.3 |
+| **hybrid (RRF)** | **0.940** | **0.816** | 0 | 8.4 | 11.9 |
+| hybrid + MiniLM cross-encoder rerank | 0.905 | 0.736 | 0 | 522.4 | 589.6 |
 
-The dev set is saturated (too easy); a harder 150-question golden set with faithfulness and abstention metrics is
-Milestone 5. Keyword recall was 0.333 before switching from AND to OR term semantics — query construction mattered
-more than any model choice.
+Honest notes: on the earlier 53-doc corpus every config scored 1.000 (saturated). On the realistic corpus hybrid wins,
+and the small reranker *lowers* recall and MRR while costing ~500 ms, so it is a measured cost, not an assumed benefit;
+Milestone 5 evaluates a stronger reranker and conditional reranking. Keyword recall was 0.333 before switching from AND
+to OR term semantics — query construction mattered more than any model choice. Misses concentrate on identifiers
+(`INC-2026-003` is tokenised apart), facts buried in noisy meeting notes, and long-document competition.
+
+## Production features
+
+Request ids (`X-Request-ID` in/out) with JSON structured logs · `/health` (liveness) and `/ready` (DB, pgvector, schema
+at latest migration, LLM configured, queue depth) · per-API-key token-bucket rate limits with `Retry-After` · stale-job
+reaper (lease) · document versioning: `PUT /documents/{id}` keeps the old version searchable until the new one is
+indexed, then retires it atomically · `/admin/stats` (abstain rate, p50/p95, tokens, cost) · safe 500 envelope ·
+non-root container with healthcheck · CI: lint, format, `alembic check`, tests, Docker build.
 
 Spec: [`ContextIQ_Claude (1).md`](./ContextIQ_Claude%20(1).md) · Corpus design: [`datasets/corpus/DESIGN.md`](./datasets/corpus/DESIGN.md)

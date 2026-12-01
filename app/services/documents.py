@@ -126,6 +126,69 @@ async def create_from_upload(
     return UploadResult(document=document, job=job, duplicate=False)
 
 
+class DuplicateContent(ValueError):
+    """The new bytes already belong to a *different* document of this tenant."""
+
+
+async def create_new_version(
+    session: AsyncSession,
+    storage: FileStorage,
+    tenant: TenantContext,
+    document: Document,
+    *,
+    filename: str,
+    data: bytes,
+    max_bytes: int,
+) -> UploadResult:
+    """Replace a document's content: version N+1 + a job. The old version stays searchable until the new one is
+    indexed; the pipeline then retires it atomically (valid_to + chunks deleted). Same bytes as the current
+    version → no-op duplicate."""
+    if len(data) > max_bytes:
+        raise FileTooLarge(f"File is {len(data)} bytes; limit is {max_bytes}")
+    mime_type = detect_mime(filename)
+    content_hash = sha256_hex(data)
+    current = max(document.versions, key=lambda v: v.version) if document.versions else None
+    if current is not None and current.checksum == content_hash:
+        return UploadResult(document=document, job=None, duplicate=True)
+
+    other = await session.scalar(
+        select(Document.id).where(
+            Document.tenant_id == tenant.tenant_id,
+            Document.content_hash == content_hash,
+            Document.id != document.id,
+        )
+    )
+    if other is not None:
+        raise DuplicateContent(f"these bytes already belong to document {other}")
+
+    next_version = (current.version + 1) if current else 1
+    version_id = uuid4()
+    version = DocumentVersion(
+        id=version_id,
+        document_id=document.id,
+        version=next_version,
+        object_key=object_key(tenant.tenant_id, document.id, next_version, filename),
+        size_bytes=len(data),
+        checksum=content_hash,
+    )
+    job = IngestionJob(tenant_id=tenant.tenant_id, document_version_id=version_id, status=JobStatus.QUEUED)
+    document.content_hash = content_hash
+    document.mime_type = mime_type
+    document.status = DocumentStatus.PROCESSING if document.status == DocumentStatus.INDEXED else DocumentStatus.PENDING
+    sniffed = sniff_classification(data, mime_type)
+    if sniffed is not None:
+        document.classification = sniffed
+
+    await storage.put(version.object_key, data)
+    session.add_all([version, job])
+    await session.commit()
+    # Full refresh: `updated_at` is set server-side (onupdate=now()) and is expired after commit; reading it later
+    # from pydantic would trigger an implicit lazy load, which async SQLAlchemy cannot do (MissingGreenlet).
+    await session.refresh(document)
+    await session.refresh(document, attribute_names=["versions"])
+    return UploadResult(document=document, job=job, duplicate=False)
+
+
 async def get_document(session: AsyncSession, tenant: TenantContext, document_id: UUID) -> Document | None:
     """Tenant-scoped fetch. A document belonging to another tenant is indistinguishable from a missing one."""
     return await session.scalar(

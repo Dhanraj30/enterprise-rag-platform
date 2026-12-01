@@ -2,16 +2,17 @@
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.deps import CurrentTenant, DbSession
+from app.deps import DbSession
 from app.generation.service import answer_question
 from app.llm import LLMError, LLMNotConfigured, get_llm_provider
+from app.ratelimit import AskLimitedTenant
 from app.schemas import AskRequest, AskResponse, CitationOut, ContextTraceOut, ExcludedOut
 
 router = APIRouter(tags=["ask"])
 
 
 @router.post("/ask", response_model=AskResponse)
-async def ask(tenant: CurrentTenant, session: DbSession, body: AskRequest) -> AskResponse:
+async def ask(tenant: AskLimitedTenant, session: DbSession, body: AskRequest) -> AskResponse:
     try:
         llm = get_llm_provider()
     except LLMNotConfigured as e:

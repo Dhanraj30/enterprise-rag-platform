@@ -10,7 +10,7 @@ import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -71,8 +71,28 @@ async def ingest_version(
         )
         for d, vec in zip(drafts, vectors, strict=True)
     )
-    version.indexed_at = datetime.now(UTC)
+    now = datetime.now(UTC)
+    version.indexed_at = now
+    if version.valid_to is not None:  # a retired version being re-run should not come back to life
+        version.valid_to = None
+    # Retire every other version of this document in the same transaction: set valid_to and drop their chunks.
+    # No window exists where old and new chunks are both retrievable, or neither is (spec DoD: no stale chunks).
+    older_ids = (
+        await session.scalars(
+            select(DocumentVersion.id).where(
+                DocumentVersion.document_id == document.id, DocumentVersion.id != version.id
+            )
+        )
+    ).all()
+    if older_ids:
+        await session.execute(delete(Chunk).where(Chunk.document_version_id.in_(older_ids)))
+        await session.execute(
+            update(DocumentVersion)
+            .where(DocumentVersion.id.in_(older_ids), DocumentVersion.valid_to.is_(None))
+            .values(valid_to=now)
+        )
     document.status = DocumentStatus.INDEXED
+    document.mime_type = document.mime_type  # unchanged; kept explicit for readers of this block
     await session.commit()
     log.info("indexed version %s (%s): %d chunks", version.id, document.title, len(drafts))
     return len(drafts)

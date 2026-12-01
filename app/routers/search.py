@@ -2,8 +2,9 @@
 
 from fastapi import APIRouter
 
-from app.deps import CurrentTenant, DbSession
+from app.deps import DbSession
 from app.embeddings import get_embedding_provider
+from app.ratelimit import LimitedTenant
 from app.rerank import get_reranker
 from app.retrieval.service import search
 from app.schemas import SearchHit, SearchRequest, SearchResponse
@@ -12,7 +13,7 @@ router = APIRouter(tags=["search"])
 
 
 @router.post("/search", response_model=SearchResponse)
-async def search_endpoint(tenant: CurrentTenant, session: DbSession, body: SearchRequest) -> SearchResponse:
+async def search_endpoint(tenant: LimitedTenant, session: DbSession, body: SearchRequest) -> SearchResponse:
     result = await search(
         session,
         tenant,

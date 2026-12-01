@@ -38,6 +38,12 @@ class Settings(BaseSettings):
 
     # Worker
     worker_poll_seconds: float = 2.0
+    job_lease_seconds: int = 600  # a job 'processing' longer than this is presumed orphaned (worker died) → requeued
+
+    # Ops
+    json_logs: bool = True
+    rate_limit_per_minute: int = 120  # per API key, all endpoints
+    ask_rate_limit_per_minute: int = 20  # per API key, /ask only (LLM cost)
 
     # LLM for answer generation. Keys are read only for the selected provider.
     #   groq      free tier, fast, OpenAI-compatible (GROQ_API_KEY)

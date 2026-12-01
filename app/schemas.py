@@ -15,6 +15,7 @@ class DocumentVersionOut(BaseModel):
     version: int
     size_bytes: int
     indexed_at: datetime | None
+    valid_to: datetime | None = None  # set when a newer version replaced this one
     created_at: datetime
 
 

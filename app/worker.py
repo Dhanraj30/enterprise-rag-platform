@@ -103,9 +103,33 @@ async def process_job(session: AsyncSession, job_id: UUID) -> None:
     log.info("job %s succeeded: %d chunks", job.id, n)
 
 
+REQUEUE_STALE_SQL = text(
+    """
+    UPDATE ingestion_jobs
+       SET status = 'queued', last_error = 'lease expired: worker did not finish within :lease seconds',
+           updated_at = now()
+     WHERE status = 'processing' AND started_at < now() - make_interval(secs => :lease)
+    RETURNING id
+    """
+)
+
+
+async def requeue_stale_jobs(session: AsyncSession, lease_seconds: int) -> int:
+    """Reaper: a worker that died mid-job leaves its row 'processing' forever. Any such row older than the lease
+    is handed back to the queue. Safe because the pipeline is idempotent. `attempts` was already incremented at
+    claim time, so a job that keeps killing workers still dies after max_attempts."""
+    ids = (await session.scalars(REQUEUE_STALE_SQL, {"lease": lease_seconds})).all()
+    await session.commit()
+    if ids:
+        log.warning("requeued %d stale job(s): %s", len(ids), ", ".join(str(i) for i in ids[:5]))
+    return len(ids)
+
+
 async def run_once() -> int:
-    """Claim and process jobs until none are claimable. Returns how many were processed."""
+    """Requeue stale jobs, then claim and process jobs until none are claimable. Returns how many were processed."""
     assert db.SessionLocal is not None, "init_engine() first"
+    async with db.SessionLocal() as session:
+        await requeue_stale_jobs(session, get_settings().job_lease_seconds)
     processed = 0
     while True:
         async with db.SessionLocal() as session:
@@ -129,7 +153,9 @@ async def pending_count() -> int:
 
 async def main() -> None:
     settings = get_settings()
-    logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    from app.observability import configure_logging
+
+    configure_logging(settings.log_level, json_logs=settings.json_logs)
     await db.init_engine(settings.database_url)
     get_embedding_provider()  # load the model once, up front, so the first job doesn't pay for it
     log.info("worker started; polling every %.1fs", settings.worker_poll_seconds)
