@@ -4,6 +4,8 @@ Classification: Internal
 
 Owner: Arjun Mehta
 Last updated: 2026-01-28
+Effective: 2025-10-01
+Supersedes password-and-mfa-policy-v1 (2023-07-01)
 
 ## Summary
 This policy defines how Acme Robotics employees create, store and protect passwords and second factors. It is based on current security guidance that favours long, unique passwords over frequent forced changes.

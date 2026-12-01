@@ -1,62 +1,67 @@
 {
   "k": 5,
-  "questions": 44,
+  "questions": 61,
   "embedding_model": "BAAI/bge-small-en-v1.5",
   "reranker_model": "Xenova/ms-marco-MiniLM-L-6-v2",
   "chunk_size_tokens": 400,
   "results": {
     "dense": {
-      "recall@k": 1.0,
-      "hit@k": 1.0,
-      "mrr": 0.925,
+      "recall@k": 0.905,
+      "hit@k": 0.914,
+      "mrr": 0.764,
       "acl_leaks": 0,
-      "p50_ms": 5.9,
-      "p95_ms": 7.8,
-      "n": 42
+      "p50_ms": 6.8,
+      "p95_ms": 8.0,
+      "n": 58
     },
     "keyword": {
-      "recall@k": 1.0,
-      "hit@k": 1.0,
-      "mrr": 0.891,
+      "recall@k": 0.862,
+      "hit@k": 0.862,
+      "mrr": 0.608,
       "acl_leaks": 0,
-      "p50_ms": 1.1,
-      "p95_ms": 2.3,
-      "n": 42
+      "p50_ms": 2.2,
+      "p95_ms": 5.3,
+      "n": 58
     },
     "hybrid": {
-      "recall@k": 1.0,
-      "hit@k": 1.0,
-      "mrr": 0.948,
+      "recall@k": 0.94,
+      "hit@k": 0.948,
+      "mrr": 0.816,
       "acl_leaks": 0,
-      "p50_ms": 7.7,
-      "p95_ms": 10.2,
-      "n": 42
+      "p50_ms": 8.4,
+      "p95_ms": 11.9,
+      "n": 58
     },
     "dense+rerank": {
-      "recall@k": 1.0,
-      "hit@k": 1.0,
-      "mrr": 0.917,
+      "recall@k": 0.931,
+      "hit@k": 0.948,
+      "mrr": 0.75,
       "acl_leaks": 0,
-      "p50_ms": 146.3,
-      "p95_ms": 181.0,
-      "n": 42
+      "p50_ms": 427.6,
+      "p95_ms": 553.7,
+      "n": 58
     },
     "hybrid+rerank": {
-      "recall@k": 1.0,
-      "hit@k": 1.0,
-      "mrr": 0.917,
+      "recall@k": 0.905,
+      "hit@k": 0.914,
+      "mrr": 0.736,
       "acl_leaks": 0,
-      "p50_ms": 154.4,
-      "p95_ms": 185.9,
-      "n": 42
+      "p50_ms": 522.4,
+      "p95_ms": 589.6,
+      "n": 58
     }
   },
   "by_tag_hybrid_rerank": {
-    "direct": 1.0,
-    "temporal": 1.0,
+    "direct": 0.902,
+    "temporal": 0.75,
     "multi-hop": 1.0,
-    "conflicting": 1.0,
+    "conflicting": 0.5,
     "restricted": 1.0,
-    "isolation": 1.0
+    "isolation": 1.0,
+    "noise": 0.333,
+    "restricted-adjacent": 0.0,
+    "incident": 0.667,
+    "runbook": 1.0,
+    "long-doc": 0.5
   }
 }

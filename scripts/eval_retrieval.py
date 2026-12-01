@@ -56,8 +56,11 @@ async def main(k: int, out: Path) -> None:
 
     async with db.SessionLocal() as session:
         tenants = {t.slug: t for t in (await session.scalars(select(Tenant))).all()}
-        titles = set((await session.scalars(select(Document.title))).all())
-        missing = {d for c in cases for d in c["expect"] + c.get("forbid", []) if d not in titles}
+        titles = {Path(t).stem for t in (await session.scalars(select(Document.title))).all()}
+        for c in cases:  # normalise expectations to stems as well
+            c["expect"] = [Path(d).stem for d in c["expect"]]
+            c["forbid"] = [Path(d).stem for d in c.get("forbid", [])]
+        missing = {d for c in cases for d in c["expect"] + c["forbid"] if d not in titles}
         if missing:
             print(f"WARNING: expected documents not in DB: {sorted(missing)}")
 
@@ -76,7 +79,8 @@ async def main(k: int, out: Path) -> None:
                     session, tenant, c["q"], embedder=embedder, reranker=reranker, mode=mode, top_k=k, rerank=rerank
                 )
                 lat.append((time.perf_counter() - t) * 1000)
-                got = [h.document_title for h in res.hits]
+                # compare by stem: the same source may be ingested as .md, .pdf or .docx
+                got = [Path(h.document_title).stem for h in res.hits]
                 if c.get("forbid"):
                     leaks += sum(1 for d in got if d in c["forbid"])
                 if not c["expect"]:

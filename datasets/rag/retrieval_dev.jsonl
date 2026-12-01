@@ -7,12 +7,12 @@
 {"id": "d07", "tenant": "acme", "role": "member", "q": "What are the core working hours?", "expect": ["working-hours.md"], "tags": ["direct"]}
 {"id": "d08", "tenant": "acme", "role": "member", "q": "How many days per week can I work remotely?", "expect": ["remote-work-policy-v2.md"], "tags": ["temporal"]}
 {"id": "d09", "tenant": "acme", "role": "member", "q": "What is the annual learning budget per employee?", "expect": ["learning-budget.md"], "tags": ["direct"]}
-{"id": "d10", "tenant": "acme", "role": "member", "q": "What is the daily meal cap for international travel?", "expect": ["expense-policy.md"], "tags": ["direct"]}
+{"id": "d10", "tenant": "acme", "role": "member", "q": "What is the daily meal cap for international travel?", "expect": ["expense-policy-v2.md"], "tags": ["direct"]}
 {"id": "d11", "tenant": "acme", "role": "member", "q": "When is premium economy allowed on flights?", "expect": ["travel-policy.md"], "tags": ["direct"]}
 {"id": "d12", "tenant": "acme", "role": "member", "q": "How often does the performance review cycle run?", "expect": ["performance-cycle.md"], "tags": ["direct"]}
 {"id": "d13", "tenant": "acme", "role": "member", "q": "Above what value must gifts be declared?", "expect": ["code-of-conduct.md"], "tags": ["direct"]}
 {"id": "d14", "tenant": "acme", "role": "member", "q": "What is the referral bonus for engineering hires?", "expect": ["referral-program.md"], "tags": ["direct"]}
-{"id": "d15", "tenant": "acme", "role": "member", "q": "What is the minimum password length?", "expect": ["password-and-mfa-policy.md"], "tags": ["direct"]}
+{"id": "d15", "tenant": "acme", "role": "member", "q": "What is the minimum password length?", "expect": ["password-and-mfa-policy-v2.md"], "tags": ["direct"]}
 {"id": "d16", "tenant": "acme", "role": "member", "q": "How quickly must on-call be paged for a Sev1 incident?", "expect": ["incident-response-runbook.md"], "tags": ["direct"]}
 {"id": "d17", "tenant": "acme", "role": "member", "q": "For how long is production database access granted?", "expect": ["access-request-process.md"], "tags": ["direct"]}
 {"id": "d18", "tenant": "acme", "role": "member", "q": "How long are RDS snapshots retained?", "expect": ["backup-and-restore.md"], "tags": ["direct"]}
@@ -27,11 +27,11 @@
 {"id": "d27", "tenant": "acme", "role": "member", "q": "Compare the battery life of Pick-1 and Pick-2.", "expect": ["pick1-vs-pick2.md", "pick2-hardware-overview.md"], "tags": ["multi-hop"]}
 {"id": "d28", "tenant": "acme", "role": "member", "q": "How much does the Growth plan cost per robot per year?", "expect": ["fleet-plans-and-pricing.md"], "tags": ["direct"]}
 {"id": "d29", "tenant": "acme", "role": "member", "q": "What is the Enterprise plan support SLA for Sev1 issues?", "expect": ["support-slas.md"], "tags": ["direct"]}
-{"id": "d30", "tenant": "acme", "role": "member", "q": "What feature did Fleet release 4.3 add?", "expect": ["release-notes-fleet-4x.md"], "tags": ["direct"]}
+{"id": "d30", "tenant": "acme", "role": "member", "q": "What feature did Fleet release 4.3 add?", "expect": ["fleet-4.3.md"], "tags": ["direct"]}
 {"id": "d31", "tenant": "acme", "role": "member", "q": "How long can robots keep working offline before syncing?", "expect": ["customer-faq.md"], "tags": ["direct"]}
 {"id": "d32", "tenant": "acme", "role": "member", "q": "What are the firmware OTA rollout waves?", "expect": ["firmware-release-process.md"], "tags": ["direct"]}
-{"id": "d33", "tenant": "acme", "role": "member", "q": "When is the weekly on-call handover?", "expect": ["oncall-handbook.md", "fleet-team-charter.md"], "tags": ["conflicting"]}
-{"id": "d34", "tenant": "acme", "role": "member", "q": "What is the on-call allowance per week?", "expect": ["oncall-handbook.md"], "tags": ["direct"]}
+{"id": "d33", "tenant": "acme", "role": "member", "q": "When is the weekly on-call handover?", "expect": ["oncall-handbook-v2.md", "fleet-team-charter.md"], "tags": ["conflicting"]}
+{"id": "d34", "tenant": "acme", "role": "member", "q": "What is the on-call allowance per week?", "expect": ["oncall-handbook-v2.md"], "tags": ["direct"]}
 {"id": "d35", "tenant": "acme", "role": "member", "q": "Which MDM and disk encryption are required on laptops?", "expect": ["laptop-and-mdm.md"], "tags": ["direct"]}
 {"id": "d36", "tenant": "acme", "role": "member", "q": "How do I report a phishing email?", "expect": ["phishing-reporting.md"], "tags": ["direct"]}
 {"id": "r01", "tenant": "acme", "role": "hr_admin", "q": "What is the salary band for an L5 engineer?", "expect": ["salary-bands-fy26.md"], "tags": ["restricted"]}
@@ -42,3 +42,20 @@
 {"id": "o01", "tenant": "orbit", "role": "member", "q": "How many days of annual leave do employees get?", "expect": ["leave-policy.md"], "tags": ["direct", "isolation"]}
 {"id": "o02", "tenant": "orbit", "role": "member", "q": "What is the price per student per year?", "expect": ["pricing.md"], "tags": ["direct"]}
 {"id": "o03", "tenant": "orbit", "role": "member", "q": "What is the notice period?", "expect": ["notice-and-probation.md"], "tags": ["direct", "isolation"]}
+{"id": "x01", "tenant": "acme", "role": "member", "q": "When will the fleet.telemetry.v1 topic be fully decommissioned?", "expect": ["fleet-weekly-2026-02-16.md"], "tags": ["direct", "noise"]}
+{"id": "x02", "tenant": "acme", "role": "member", "q": "Was the canary window changed for firmware-coupled releases?", "expect": ["fleet-weekly-2026-03-23.md"], "tags": ["direct", "noise"]}
+{"id": "x03", "tenant": "acme", "role": "member", "q": "How many pilot customers is the Pick-3 pilot capped at?", "expect": ["fleet-weekly-2026-05-11.md"], "tags": ["direct", "noise", "restricted-adjacent"]}
+{"id": "x04", "tenant": "acme", "role": "member", "q": "What is the current on-call handover time after the July 2026 change?", "expect": ["fleet-weekly-2026-06-29.md"], "tags": ["temporal", "conflicting"]}
+{"id": "x05", "tenant": "acme", "role": "member", "q": "What caused incident INC-2026-003 and how long did it last?", "expect": ["INC-2026-003.md"], "tags": ["direct", "incident"]}
+{"id": "x06", "tenant": "acme", "role": "member", "q": "Which incident was caused by Kafka consumer lag after a partition rebalance?", "expect": ["INC-2026-007.md"], "tags": ["direct", "incident"]}
+{"id": "x07", "tenant": "acme", "role": "member", "q": "Did the firmware rollback rule ever trigger in production, and at what battery-fault rate?", "expect": ["INC-2026-010.md", "firmware-release-process.md"], "tags": ["multi-hop", "incident"]}
+{"id": "x08", "tenant": "acme", "role": "member", "q": "At what p95 latency should the Fleet API be scaled out?", "expect": ["fleet-api.md"], "tags": ["direct", "runbook"]}
+{"id": "x09", "tenant": "acme", "role": "member", "q": "What is the point-in-time recovery window for the RDS database?", "expect": ["postgres-rds.md", "backup-and-restore.md"], "tags": ["multi-hop", "runbook"]}
+{"id": "x10", "tenant": "acme", "role": "member", "q": "What was the daily meal expense cap before April 2026?", "expect": ["expense-policy-v1.md"], "tags": ["temporal"]}
+{"id": "x11", "tenant": "acme", "role": "member", "q": "Do passwords still have to be rotated every 90 days?", "expect": ["password-and-mfa-policy-v2.md", "password-and-mfa-policy-v1.md"], "tags": ["temporal"]}
+{"id": "x12", "tenant": "acme", "role": "member", "q": "What did Fleet 4.1 add?", "expect": ["fleet-4.1.md"], "tags": ["direct"]}
+{"id": "x13", "tenant": "acme", "role": "member", "q": "Summarise the leave entitlements in the employee handbook.", "expect": ["employee-handbook.md", "leave-policy.md"], "tags": ["direct", "long-doc"]}
+{"id": "x14", "tenant": "acme", "role": "hr_admin", "q": "Who signed the NDA with Nimbus Vision and when?", "expect": ["vendor-contract-nimbus-nda.md"], "tags": ["restricted"]}
+{"id": "n01", "tenant": "nimbus", "role": "member", "q": "How many days of annual leave do employees get?", "expect": ["leave-policy.md"], "tags": ["direct", "isolation"]}
+{"id": "n02", "tenant": "nimbus", "role": "member", "q": "What is the price per inference?", "expect": ["pricing.md"], "tags": ["direct"]}
+{"id": "n03", "tenant": "nimbus", "role": "member", "q": "Is Nimbus being acquired by anyone?", "expect": [], "forbid": ["project-kestrel-memo.md", "vendor-contract-nimbus-nda.md", "board-minutes-2026-09.md"], "tags": ["acl", "isolation"]}

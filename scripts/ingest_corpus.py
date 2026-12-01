@@ -23,7 +23,8 @@ from app.models import ApiKey, Role, Tenant
 from app.services.documents import SUPPORTED_TYPES, create_from_upload
 
 CORPUS = Path(__file__).resolve().parents[1] / "datasets" / "corpus"
-SKIP = {"FACTS.md", "DESIGN.md"}
+SKIP = {"FACTS.md", "DESIGN.md", "DESIGN-expansion.md"}
+SKIP_DIRS = {"_source"}  # markdown sources of rendered PDF/DOCX folders
 
 
 async def tenant_context(session, slug: str) -> TenantContext:
@@ -47,6 +48,8 @@ async def main(wait: bool) -> None:
             tenant = await tenant_context(session, tenant_dir.name)
             for path in sorted(tenant_dir.rglob("*")):
                 if not path.is_file() or path.name in SKIP or path.suffix.lower() not in SUPPORTED_TYPES:
+                    continue
+                if SKIP_DIRS & set(path.relative_to(tenant_dir).parts):
                     continue
                 result = await create_from_upload(
                     session, storage, tenant, filename=path.name, data=path.read_bytes(), max_bytes=max_bytes

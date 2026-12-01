@@ -4,6 +4,8 @@ Classification: Internal
 
 Owner: Karan Shah
 Last updated: 2026-01-15
+Effective: 2026-04-01
+Supersedes expense-policy-v1 (2024-04-01)
 
 ## Scope
 This policy covers business expenses incurred by Acme Robotics employees, such as client visits, meals while travelling, local transport and approved learning purchases. Flights and hotels are booked through TravelDesk; see travel-policy.

@@ -24,7 +24,7 @@ Laptops are enrolled in Kandji MDM before handover, with FileVault turned on. Ac
 ## Accounts
 1. **Okta account** created via the `IT-ONBOARD` ticket; login details are shared on day 1.
 2. **2FA is mandatory and must be set up within 48 hours** of account creation. Accounts without 2FA are suspended until it is configured.
-3. Install 1Password and sign in to the company vault; see password-and-mfa-policy.
+3. Install 1Password and sign in to the company vault; see password-and-mfa-policy-v2.
 4. Slack, Google Workspace/Outlook mail and the HR portal are provisioned through Okta.
 5. Engineers are added to the GitHub org `acme-robotics` and the relevant Jira projects (`FLEET`, `FW`, `IT`).
 

@@ -56,3 +56,53 @@ Tags: direct, multi-hop, temporal, conflicting, restricted. Paths relative to `d
 
 ## Unanswerable (not in corpus)
 ESOP/stock options, parking, pets, competitor pricing, Pick-2 operating temperature, external auditor, customer names.
+
+## Expansion (2026-12-02)
+
+Tags: direct, temporal, conflicting, noise, distractor, restricted. Paths relative to `datasets/corpus/acme/`.
+
+| File | Key facts | Tags |
+|---|---|---|
+| hr/employee-handbook.md | ~4,350-word consolidation with 14 sections: leave 24 d (2/month, carry-over 8 d, expire 30 June), sick 12 d (note from day 3), parental 26/6 weeks (notify 8 weeks), probation 6 months (reviews month 3 and 6, 2-week notice), notice 60/90 d, core hours 11:00-16:00 IST, 40 h week, remote v2 rules (3 days, VP approval, anchor Tue/Wed), learning Rs 60,000 (approval above Rs 25,000), expenses (30 days, receipts above Rs 500, meals Rs 1,500/Rs 4,000), travel (economy under 6 h), performance April/October 1-5, referral Rs 50,000/Rs 25,000, code of conduct (14 days, gifts above Rs 5,000), IT basics. Duplicates facts in policy docs. | direct |
+| hr/expense-policy-v1.md | Effective 2024-04-01; meals Rs 1,000/day domestic, Rs 3,000/day international; receipts above Rs 300; 30-day submission. Never mentions v2. | temporal |
+| hr/expense-policy-v2.md | (renamed from expense-policy.md) Effective 2026-04-01; Supersedes expense-policy-v1 (2024-04-01); meals Rs 1,500/Rs 4,000; receipts above Rs 500 | temporal, direct |
+| it/password-and-mfa-policy-v1.md | Effective 2023-07-01; min 10 chars; forced rotation every 90 days; MFA optional. Never mentions v2. | temporal |
+| it/password-and-mfa-policy-v2.md | (renamed) Effective 2025-10-01; Supersedes password-and-mfa-policy-v1 (2023-07-01); min 14 chars; no forced rotation; MFA mandatory (48 h) | temporal, direct |
+| engineering/oncall-handbook-v1.md | Dated 2024-06; 5 engineers; allowance Rs 6,000/week; handover Monday 10:00 IST. Never mentions v2. | temporal |
+| engineering/oncall-handbook-v2.md | (renamed) Supersedes oncall-handbook-v1 (2024-06); 6 engineers; Rs 8,000/week; handover Monday 10:00 IST (conflicts with charter 09:30 until the 2026-06-29 decision) | temporal, conflicting |
+| hr/leave-policy-summary.md | ~100-word summary of leave policy; all numbers identical to leave-policy.md | distractor |
+| product/fleet-plans-one-pager.md | Pricing table only: Starter Rs 40,000, Growth Rs 32,000, Enterprise custom | distractor |
+| engineering/meeting-notes/fleet-weekly-2026-01-05.md ... fleet-weekly-2026-07-27.md (30 files) | Weekly Fleet sync notes, routine updates, FLEET-41xx..43xx ticket ids; no decisions except the four below | noise |
+| engineering/meeting-notes/fleet-weekly-2026-02-16.md | "Decision: telemetry topic `fleet.telemetry.v1` to be fully decommissioned on 2026-03-31; all consumers must be on v2." | direct, temporal |
+| engineering/meeting-notes/fleet-weekly-2026-03-23.md | "Decision: canary window extended from 15 to 20 minutes for firmware-coupled releases only." | direct, temporal |
+| engineering/meeting-notes/fleet-weekly-2026-05-11.md | "Decision: Pick-3 pilot customer count capped at 3 for Q3." | direct |
+| engineering/meeting-notes/fleet-weekly-2026-06-29.md | "Decision: on-call handover moves to Monday 09:30 IST starting 2026-07-06." Resolves handbook/charter conflict by date | temporal, conflicting |
+| engineering/incidents/INC-2026-001.md | 2026-01-14 Sev3, 2 h 5 min, DB lock blocked weekly summary job | noise |
+| engineering/incidents/INC-2026-002.md | 2026-01-29 Sev2, 1 h 25 min, Redis cache eviction latency | noise |
+| engineering/incidents/INC-2026-003.md | 2026-02-11 Sev1, 42 minutes; expired TLS cert on ingest.acme-robotics.internal; action: cert-manager auto-renewal | direct |
+| engineering/incidents/INC-2026-004.md | 2026-03-05 Sev2, 55 min, malformed zone polygon | noise |
+| engineering/incidents/INC-2026-005.md | 2026-03-19 Sev3, 3 h, battery chart aggregation job | noise |
+| engineering/incidents/INC-2026-006.md | 2026-04-08 Sev2, 1 h 40 min, CI runner capacity | noise |
+| engineering/incidents/INC-2026-007.md | 2026-04-22 Sev2, 3 h 10 min; Kafka consumer lag after partition rebalance; action: increase max.poll.interval.ms | direct |
+| engineering/incidents/INC-2026-008.md | 2026-05-13 Sev3, 45 min, broken email links | noise |
+| engineering/incidents/INC-2026-009.md | 2026-05-27 Sev2, 1 h 15 min, Okta SSO signing key cache | noise |
+| engineering/incidents/INC-2026-010.md | 2026-06-03 Sev1, 18 minutes; firmware wave at 1 % rolled back, battery-fault rate 0.7 % > 0.5 % threshold | direct |
+| engineering/incidents/INC-2026-011.md | 2026-06-24 Sev2, 2 h, billing sync rate limits | noise |
+| engineering/incidents/INC-2026-012.md | 2026-07-15 Sev3, 1 h, stale thumbnails from CDN cache | noise |
+| engineering/runbooks/ingest-service.md | Ingest: MQTT to `fleet.telemetry.v2`; cert expiry alert; references INC-2026-003 | direct |
+| engineering/runbooks/ota-beam-service.md | Beam waves 1 % / 10 % / 100 %, >= 24 h, rollback if battery-fault rate > 0.5 % | direct |
+| engineering/runbooks/fleet-api.md | "scale out when p95 > 250 ms for 10 minutes (SLO is 300 ms)"; 99.9 % availability | direct |
+| engineering/runbooks/telemetry-consumer.md | Consumer of `fleet.telemetry.v2`; robots send every 5 seconds; references INC-2026-007 | direct |
+| engineering/runbooks/billing-sync.md | Nightly usage sync; Finance owner; references INC-2026-011 | direct |
+| engineering/runbooks/auth-okta-integration.md | Okta SSO, key rotation, MFA mandatory; references INC-2026-009 | direct |
+| engineering/runbooks/postgres-rds.md | "point-in-time recovery window is 35 days (automated snapshots)"; prod DB access needs CTO approval, 24 h | direct |
+| engineering/runbooks/kafka-msk.md | MSK, ADR-012, topic `fleet.telemetry.v2`, under-replicated partition alerts | direct |
+| product/release-notes/fleet-4.0.md | 4.0 (2025-05) GA of multi-robot task queue | direct |
+| product/release-notes/fleet-4.1.md | 4.1 (2025-10) SSO for Enterprise | direct |
+| product/release-notes/fleet-4.2.md | 4.2 (2026-02) zone-based task routing | direct |
+| product/release-notes/fleet-4.3.md | 4.3 (2026-05) battery-health forecasting | direct |
+| product/release-notes/fleet-4.4.md | 4.4 (2026-08) multi-site dashboards; SSO access Enterprise only | direct |
+| restricted/comp-review-fy26-cycle-notes.md | Calibration notes after April cycle; references salary bands only (Eng L3-L6, Product L4, People ops L3); no individual salaries | restricted |
+| restricted/vendor-contract-nimbus-nda.md | Mutual NDA with Nimbus Vision dated 2026-10-02; counterparty CEO Aditi Rao; Acme signatory Meera Kulkarni | restricted |
+
+Removed: product/release-notes-fleet-4x.md (replaced by product/release-notes/fleet-4.0 ... fleet-4.4). Renamed: hr/expense-policy.md, it/password-and-mfa-policy.md, engineering/oncall-handbook.md to the -v2 names above.

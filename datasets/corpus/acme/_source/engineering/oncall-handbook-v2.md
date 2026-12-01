@@ -4,6 +4,8 @@ Classification: Internal
 
 Owner: Sana Qureshi
 Last updated: 2026-03-14
+Effective: 2026-03-01
+Supersedes oncall-handbook-v1 (2024-06)
 
 ## Purpose
 This handbook explains how on-call works for the Acme Fleet platform: who is on the rotation, what is expected, and how handovers are done.

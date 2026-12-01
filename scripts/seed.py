@@ -20,12 +20,16 @@ from app.models import ApiKey, Role, Tenant
 TENANTS = [
     ("acme", "Acme Robotics Pvt. Ltd."),
     ("orbit", "Orbit Learning Inc."),
+    ("nimbus", "Nimbus Vision Pvt. Ltd."),
 ]
 KEYS = [  # (tenant slug, label, role)
     ("acme", "acme-member", Role.MEMBER),
     ("acme", "acme-hr-admin", Role.HR_ADMIN),
     ("acme", "acme-admin", Role.ADMIN),
     ("orbit", "orbit-member", Role.MEMBER),
+    ("orbit", "orbit-admin", Role.ADMIN),
+    ("nimbus", "nimbus-member", Role.MEMBER),
+    ("nimbus", "nimbus-admin", Role.ADMIN),
 ]
 
 

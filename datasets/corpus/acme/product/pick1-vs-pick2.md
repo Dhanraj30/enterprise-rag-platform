@@ -27,7 +27,7 @@ Pick-2 is the current generation and is the model offered to new customers. For 
 - **Customers asking about upgrade:** speak to your account executive for trade-in and migration options.
 
 ## Software compatibility
-Both robots are managed by Acme Fleet and receive firmware updates through Acme Beam. Features such as zone-based task routing (Fleet 4.2) and multi-site dashboards (Fleet 4.4) work with both. Battery-health forecasting (Fleet 4.3) uses telemetry from both models; see release-notes-fleet-4x.
+Both robots are managed by Acme Fleet and receive firmware updates through Acme Beam. Features such as zone-based task routing (Fleet 4.2) and multi-site dashboards (Fleet 4.4) work with both. Battery-health forecasting (Fleet 4.3) uses telemetry from both models; see the Fleet release notes (fleet-4.2 to fleet-4.4).
 
 ## Talking points
 1. Pick-1 is proven, with a defined support window through 2028-12-31.
