@@ -84,7 +84,7 @@ async def judge(llm: LLMProvider, case: dict, answer: str, excerpts: list[str]) 
     }
 
 
-async def main(limit: int | None, types: set[str] | None, use_judge: bool, tag: str, k: int) -> None:
+async def main(limit: int | None, types: set[str] | None, use_judge: bool, tag: str, k: int, pace: float) -> None:
     s = get_settings()
     await db.init_engine(s.database_url)
     assert db.SessionLocal is not None
@@ -109,6 +109,8 @@ async def main(limit: int | None, types: set[str] | None, use_judge: bool, tag: 
     async with db.SessionLocal() as session:
         tenants = {t.slug: t for t in (await session.scalars(select(Tenant))).all()}
         for i, c in enumerate(cases, 1):
+            if pace and i > 1:
+                await asyncio.sleep(pace)  # stay under free-tier tokens-per-minute limits (Groq: 8k TPM ≈ 2 q/min)
             tenant = TenantContext(
                 tenant_id=tenants[c["tenant"]].id, role=Role(c["role"]), api_key_id=tenants[c["tenant"]].id
             )
@@ -241,5 +243,6 @@ if __name__ == "__main__":
     ap.add_argument("--no-judge", action="store_true")
     ap.add_argument("--tag", type=str, default="run")
     ap.add_argument("--k", type=int, default=8)
+    ap.add_argument("--pace", type=float, default=0.0, help="seconds to sleep between questions (free-tier TPM limits)")
     a = ap.parse_args()
-    asyncio.run(main(a.limit, set(a.types.split(",")) if a.types else None, not a.no_judge, a.tag, a.k))
+    asyncio.run(main(a.limit, set(a.types.split(",")) if a.types else None, not a.no_judge, a.tag, a.k, a.pace))

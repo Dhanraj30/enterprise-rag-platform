@@ -38,6 +38,33 @@ class LLMNotConfigured(LLMError):
     pass
 
 
+class LLMRateLimited(LLMError):
+    """Provider said 429 and we exhausted our retries. `retry_after` is the provider's hint in seconds."""
+
+    def __init__(self, message: str, retry_after: float) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+_RETRY_IN = re.compile(r"try again in ([0-9.]+)\s*(ms|s)", re.I)
+
+
+def parse_retry_after(headers: dict | None, body: str) -> float:
+    """Seconds to wait, from a Retry-After header or a 'try again in 11.75s' message; default 10 s."""
+    if headers:
+        ra = headers.get("retry-after") or headers.get("Retry-After")
+        if ra:
+            try:
+                return max(0.5, float(ra))
+            except ValueError:
+                pass
+    m = _RETRY_IN.search(body or "")
+    if m:
+        v = float(m.group(1))
+        return max(0.5, v / 1000 if m.group(2).lower() == "ms" else v)
+    return 10.0
+
+
 @dataclass
 class LLMResult:
     text: str
@@ -79,8 +106,9 @@ class AnthropicProvider:
                 output_config={"effort": "low"},
                 messages=[{"role": "user", "content": user}],
             )
-        except self._anthropic.RateLimitError as e:
-            raise LLMError(f"anthropic rate limited: {e.message}") from e
+        except self._anthropic.RateLimitError as e:  # the SDK already retried (max_retries=2) with backoff
+            retry_after = parse_retry_after(dict(e.response.headers) if e.response is not None else None, "")
+            raise LLMRateLimited(f"anthropic rate limited: {e.message}", retry_after=retry_after) from e
         except self._anthropic.APIStatusError as e:
             raise LLMError(f"anthropic error {e.status_code}: {e.message}") from e
         except self._anthropic.APIConnectionError as e:
@@ -109,7 +137,15 @@ class OpenAICompatProvider:
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._client = httpx.AsyncClient(base_url=base_url.rstrip("/"), headers=headers, timeout=60.0)
 
+    # Free tiers enforce tight tokens-per-minute limits (Groq: 8,000 TPM on gpt-oss-120b). On 429 we wait for the
+    # provider's hint and retry a couple of times before giving up, so a burst of questions degrades to "slower"
+    # instead of "failed". Capped so a request never hangs for long; the caller gets LLMRateLimited after that.
+    MAX_429_RETRIES = 2
+    MAX_WAIT_SECONDS = 30.0
+
     async def complete(self, system: str, user: str, *, max_tokens: int) -> LLMResult:
+        import asyncio
+
         t = time.perf_counter()
         body = {
             "model": self.model,
@@ -117,12 +153,22 @@ class OpenAICompatProvider:
             "max_tokens": max_tokens,
             "temperature": 0,
         }
-        try:
-            resp = await self._client.post("/chat/completions", json=body)
-        except httpx.HTTPError as e:
-            raise LLMError(f"{self.name} connection error: {e}") from e
-        if resp.status_code >= 400:
-            raise LLMError(f"{self.name} error {resp.status_code}: {resp.text[:300]}")
+        attempt = 0
+        while True:
+            try:
+                resp = await self._client.post("/chat/completions", json=body)
+            except httpx.HTTPError as e:
+                raise LLMError(f"{self.name} connection error: {e}") from e
+            if resp.status_code == 429:
+                wait = parse_retry_after(dict(resp.headers), resp.text)
+                if attempt >= self.MAX_429_RETRIES or wait > self.MAX_WAIT_SECONDS:
+                    raise LLMRateLimited(f"{self.name} rate limited: {resp.text[:200]}", retry_after=wait)
+                attempt += 1
+                await asyncio.sleep(wait)
+                continue
+            if resp.status_code >= 400:
+                raise LLMError(f"{self.name} error {resp.status_code}: {resp.text[:300]}")
+            break
         data = resp.json()
         try:
             text = data["choices"][0]["message"]["content"] or ""

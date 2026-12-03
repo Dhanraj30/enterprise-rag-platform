@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from app.deps import DbSession
 from app.generation.service import answer_question
-from app.llm import LLMError, LLMNotConfigured, get_llm_provider
+from app.llm import LLMError, LLMNotConfigured, LLMRateLimited, get_llm_provider
 from app.ratelimit import AskLimitedTenant
 from app.schemas import AskRequest, AskResponse, CitationOut, ContextTraceOut, ExcludedOut
 
@@ -19,6 +19,13 @@ async def ask(tenant: AskLimitedTenant, session: DbSession, body: AskRequest) ->
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
     try:
         r = await answer_question(session, tenant, body.question, llm=llm, mode=body.mode, top_k=body.top_k)  # type: ignore[arg-type]
+    except LLMRateLimited as e:
+        # Upstream quota, not an upstream fault: tell the client when to retry instead of reporting a broken gateway.
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "LLM provider is rate limiting us; retry shortly",
+            headers={"Retry-After": str(max(1, int(e.retry_after + 0.999)))},
+        ) from e
     except LLMError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"LLM provider failed: {e}") from e
 
