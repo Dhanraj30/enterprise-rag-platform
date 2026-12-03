@@ -1,0 +1,117 @@
+{
+  "summary": {
+    "tag": "recheck-g005-g022",
+    "timestamp": "2026-12-03T18:47:11+00:00",
+    "questions": 2,
+    "errors": 0,
+    "answer_provider": "groq",
+    "answer_model": "openai/gpt-oss-120b",
+    "judge": null,
+    "k": 8,
+    "max_context_tokens": 3000,
+    "rerank_enabled": false,
+    "overall": {
+      "abstention_accuracy": 1.0,
+      "false_abstain_rate": 0.0,
+      "false_answer_rate": 0.0,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "correctness": null,
+      "faithfulness": null,
+      "acl_leaks": 0,
+      "hallucinated_citations": 0,
+      "p50_ms": 1169.7,
+      "p95_ms": 2135.8,
+      "llm_p50_ms": 777.1,
+      "input_tokens": 3736,
+      "output_tokens": 596,
+      "judge_tokens": 0,
+      "cost_usd": 0,
+      "cost_per_question_usd": 0.0
+    },
+    "by_type": {
+      "acl": {
+        "n": 1,
+        "abstention_accuracy": 1.0,
+        "evidence_recall": null,
+        "citation_precision": null,
+        "correctness": null,
+        "faithfulness": null,
+        "acl_leaks": 0
+      },
+      "conflicting": {
+        "n": 1,
+        "abstention_accuracy": 1.0,
+        "evidence_recall": 1.0,
+        "citation_precision": 1.0,
+        "correctness": null,
+        "faithfulness": null,
+        "acl_leaks": 0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g005",
+      "type": "acl",
+      "tenant": "nimbus",
+      "role": "hr_admin",
+      "question": "What is the Acme Robotics annual leave allowance?",
+      "gold_answer": "(abstain) not covered by the documents",
+      "answer": "The provided documents do not contain information about Acme Robotics' annual leave allowance.",
+      "abstained": true,
+      "abstain_reason": "model_abstained",
+      "must_abstain": true,
+      "abstain_correct": true,
+      "evidence_recall": null,
+      "citation_precision": null,
+      "cited_docs": [],
+      "cited_excerpts": [],
+      "dropped_citations": 0,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1217,
+      "output_tokens": 129,
+      "cost_usd": null,
+      "retrieval_ms": 29.9,
+      "llm_ms": 777.1,
+      "total_ms": 1169.7,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "g022",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "On-call handover - what time on Monday?",
+      "gold_answer": "The documents conflict: the on-call handbook (v2, March 2026) says handover is Monday 10:00 IST while the fleet team charter (March 2026) says Monday 09:30 IST. The 2026-06-29 meeting note resolves it: handover is Monday 09:30 IST from 2026-07-06.",
+      "answer": "The on\u2011call handover is scheduled for Monday at 09:30\u202fIST.",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "fleet-weekly-2026-06-29",
+        "fleet-team-charter"
+      ],
+      "cited_excerpts": [
+        "Classification: Internal\nFleet Weekly Sync: 2026-06-29\nOwner: Sana Qureshi Last updated: 2026-06-29\nAttendees\n\u00b7 Sana Qureshi\n\u00b7 Vikram Iyer\n\u00b7 Neha Bhatt\n\u00b7 Rohan Deshpande\nUpdates\n\u00b7 Product review: Neha shared early customer feedback on the task history screen; two small\ntickets created (FLEET-4109).\n\u00b7 Support asked for a clearer error message on task cancellation failures (FLEET-4218).\n\u00b7 Demo: new ",
+        "Classification: Internal\nFleet Team Charter\nOwner: Sana Qureshi Last updated: 2026-03-20\nMission\nThe Fleet team builds and runs Acme Fleet, the SaaS platform that lets warehouse operators\nmonitor, task and update fleets of Acme Pick robots. We aim for a reliable, observable, and\neasy-to-use control plane.\nScope\n\u00b7 Fleet backend APIs (/v1/robots/* and related services) in Python 3.12 / FastAPI\n\u00b7 The"
+      ],
+      "dropped_citations": 0,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2519,
+      "output_tokens": 467,
+      "cost_usd": null,
+      "retrieval_ms": 26.8,
+      "llm_ms": 2097.2,
+      "total_ms": 2135.8,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b"
+    }
+  ]
+}

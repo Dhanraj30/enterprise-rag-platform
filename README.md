@@ -92,7 +92,16 @@ long-document competition (Milestone 6: recency signals, parent-child retrieval)
 false-answer rates), evidence recall, citation precision, hallucinated citations, ACL leaks, LLM-judged correctness and
 faithfulness (judge = a different model than the answerer), p50/p95 latency, tokens and cost per question. Runs are
 sliced (`--limit`, `--types`) to fit free-tier budgets; results are versioned under `datasets/rag/results/`.
-Generation numbers are published here once measured.
+**First measured slice** (40 of 150 golden questions; answers by Groq `gpt-oss-120b`, judged by Gemini
+`3.5-flash-lite`, a different model family):
+
+| abstention accuracy | false-answer rate | evidence recall | hallucinated citations | ACL leaks | judged correctness | p50 / p95 |
+|---|---|---|---|---|---|---|
+| 1.000 (after a token-budget fix) | 0.000 | 0.919 | 0 | 0 | 0.756 | 984 / 1639 ms |
+
+Correctness by type: ACL 1.00, unanswerable 1.00, multi-hop 0.92, direct 0.75, temporal 0.64, conflicting 0.43. The weak
+spot is clear: when two documents disagree, the model tends to report one value instead of flagging the conflict
+(Milestone 6 target). The remaining 110 questions run in daily slices within the free tier.
 
 ## Production features
 

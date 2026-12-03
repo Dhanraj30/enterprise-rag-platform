@@ -200,7 +200,8 @@ async def answer_question(
     parsed = parse_model_json(llm_result.text)
     if parsed is None:
         answer_text, raw_cites, abstain, confidence = "", [], True, "low"
-        abstain_reason: str | None = "unparseable_model_output"
+        # distinguish "hit the token cap" (a budget problem we can fix) from "model ignored the format"
+        abstain_reason: str | None = "truncated_model_output" if llm_result.truncated else "unparseable_model_output"
     else:
         answer_text = str(parsed.get("answer") or "")
         raw_cites = parsed.get("citations") or []

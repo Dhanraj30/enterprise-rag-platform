@@ -68,7 +68,8 @@ class Settings(BaseSettings):
 
     # Generation / context engineering
     max_context_tokens: int = 3000  # evidence budget handed to the model
-    max_answer_tokens: int = 600
+    # Includes reasoning tokens on reasoning models: gpt-oss-120b truncated 1/40 answers at 600 (eval slice 1).
+    max_answer_tokens: int = 1500
     # Weak-evidence gate. Score semantics depend on the last scoring stage: RRF fusion scores (~0.01–0.035) when
     # rerank is off, cross-encoder logits when on. 0.0 disables the gate for RRF (all positive); tune in M5.
     abstain_min_score: float = 0.0

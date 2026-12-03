@@ -33,7 +33,7 @@ from app.auth import TenantContext
 from app.config import get_settings
 from app.generation.service import answer_question, parse_model_json
 from app.llm import LLMError, LLMProvider, build_provider, get_llm_provider
-from app.models import Role, Tenant
+from app.models import Document, Role, Tenant
 
 GOLDEN = Path(__file__).resolve().parents[1] / "datasets" / "rag" / "golden.jsonl"
 RESULTS = Path(__file__).resolve().parents[1] / "datasets" / "rag" / "results"
@@ -41,12 +41,14 @@ RESULTS = Path(__file__).resolve().parents[1] / "datasets" / "rag" / "results"
 JUDGE_SYSTEM = """You are a strict grader for a retrieval-augmented QA system. You will be given a question, a gold answer,
 the system's answer, and the evidence excerpts the system cited. Grade two things independently:
 
-1. correctness (0, 0.5, 1): does the system answer convey the same facts as the gold answer? 1 = all key facts
-   (numbers, dates, names) match; 0.5 = partially correct or missing a key fact; 0 = wrong, contradicts, or empty
-   when an answer was expected. If the gold answer says "(abstain)" the system is correct only if it abstained.
+1. correctness (0, 0.5, 1): compare ONLY the system answer text with the gold answer. Ignore citations and excerpts
+   entirely for this score. 1 = all key facts (numbers, dates, names) match; 0.5 = partially correct or missing a key
+   fact; 0 = wrong, contradicts, or empty when an answer was expected. If the gold answer says the documents conflict,
+   an answer that gives only one value without noting the conflict is 0.5. If the gold answer says "(abstain)" the
+   system is correct only if it abstained.
 2. faithfulness (0, 0.5, 1): is every factual claim in the system answer supported by the cited excerpts? 1 = fully
    supported; 0.5 = mostly supported with minor unsupported detail; 0 = contains claims not in the excerpts.
-   An abstention with no claims is faithfulness 1.
+   An abstention with no claims is faithfulness 1. If the excerpts are marked "(not recorded)", return null.
 
 Respond with JSON only: {"correctness": <0|0.5|1>, "faithfulness": <0|0.5|1>, "reason": "<one sentence>"}"""
 
@@ -66,10 +68,14 @@ def mean(xs: list[float]) -> float | None:
     return round(statistics.mean(xs), 3) if xs else None
 
 
-async def judge(llm: LLMProvider, case: dict, answer: str, excerpts: list[str]) -> dict:
+async def judge(llm: LLMProvider, case: dict, answer: str, excerpts: list[str] | None) -> dict:
+    if excerpts is None:
+        ex = "(not recorded)"  # older result files: grade correctness only
+    else:
+        ex = "\n---\n".join(excerpts) if excerpts else "(none)"
     user = (
         f"Question: {case['question']}\n\nGold answer: {case['gold_answer']}\n\nSystem answer: {answer or '(empty)'}\n\n"
-        "Cited excerpts:\n" + ("\n---\n".join(excerpts) if excerpts else "(none)")
+        "Cited excerpts:\n" + ex
     )
     try:
         res = await llm.complete(JUDGE_SYSTEM, user, max_tokens=200)
@@ -172,7 +178,7 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
         if pace and i > 1:
             await asyncio.sleep(pace)
         excerpts = r.get("cited_excerpts")
-        verdict = await judge(judge_llm, cases[r["id"]], r["answer"], excerpts or [])
+        verdict = await judge(judge_llm, cases[r["id"]], r["answer"], excerpts)
         if excerpts is None and not r["abstained"]:
             verdict["faithfulness"] = None  # excerpts were not saved in this run → cannot grade faithfulness fairly
         r.update(verdict)
@@ -192,7 +198,15 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
     save(summary, rows, tag)
 
 
-async def main(limit: int | None, types: set[str] | None, use_judge: bool, tag: str, k: int, pace: float) -> None:
+async def main(
+    limit: int | None,
+    types: set[str] | None,
+    use_judge: bool,
+    tag: str,
+    k: int,
+    pace: float,
+    ids: set[str] | None = None,
+) -> None:
     s = get_settings()
     await db.init_engine(s.database_url)
     assert db.SessionLocal is not None
@@ -210,12 +224,24 @@ async def main(limit: int | None, types: set[str] | None, use_judge: bool, tag: 
     cases = [json.loads(line) for line in GOLDEN.read_text().splitlines() if line.strip()]
     if types:
         cases = [c for c in cases if c["type"] in types]
+    if ids:
+        cases = [c for c in cases if c["id"] in ids]
     if limit:
         cases = cases[:limit]
 
     rows: list[dict] = []
     async with db.SessionLocal() as session:
         tenants = {t.slug: t for t in (await session.scalars(select(Tenant))).all()}
+        # Document stems each tenant owns. Stems repeat across tenants (orbit and nimbus each have a `leave-policy`),
+        # so "a forbidden stem appeared" is only a leak if the asking tenant does not own a document with that stem.
+        doc_tenant: dict = {}
+        own_stems: dict[str, set[str]] = {slug: set() for slug in tenants}
+        slug_by_id = {t.id: slug for slug, t in tenants.items()}
+        for doc_id, title, tid in (
+            await session.execute(select(Document.id, Document.title, Document.tenant_id))
+        ).all():
+            doc_tenant[doc_id] = tid
+            own_stems[slug_by_id[tid]].add(stem(title))
         for i, c in enumerate(cases, 1):
             if pace and i > 1:
                 await asyncio.sleep(pace)  # stay under free-tier tokens-per-minute limits (Groq: 8k TPM ≈ 2 q/min)
@@ -254,7 +280,17 @@ async def main(limit: int | None, types: set[str] | None, use_judge: bool, tag: 
                 "cited_docs": cited_docs,
                 "cited_excerpts": [x.excerpt for x in r.citations],  # kept so a judge can grade later (--rejudge)
                 "dropped_citations": len(r.dropped_citations),
-                "acl_leak": bool((forbid & seen_docs) or (forbid & set(cited_docs))),
+                # two independent leak checks:
+                #  1) hard tenancy check — every evidence document must belong to the asking tenant (by id, not name)
+                #  2) forbidden stems the asking tenant does not itself own (restricted docs for members, other tenants)
+                "cross_tenant_evidence": sum(
+                    1 for e in r.context.included if doc_tenant.get(e.document_id) != tenants[c["tenant"]].id
+                ),
+                "acl_leak": bool(
+                    any(doc_tenant.get(e.document_id) != tenants[c["tenant"]].id for e in r.context.included)
+                    or ((forbid - own_stems[c["tenant"]]) & (seen_docs | set(cited_docs)))
+                    or (c["role"] == "member" and forbid & own_stems[c["tenant"]] & (seen_docs | set(cited_docs)))
+                ),
                 "input_tokens": r.input_tokens,
                 "output_tokens": r.output_tokens,
                 "cost_usd": r.cost_usd,
@@ -299,6 +335,7 @@ if __name__ == "__main__":
     ap.add_argument("--tag", type=str, default="run")
     ap.add_argument("--k", type=int, default=8)
     ap.add_argument("--pace", type=float, default=0.0, help="seconds to sleep between questions (free-tier TPM limits)")
+    ap.add_argument("--ids", type=str, default=None, help="comma-separated golden ids to run (re-check failures)")
     ap.add_argument(
         "--rejudge", type=Path, default=None, help="grade an existing results JSON with JUDGE_PROVIDER; no answering"
     )
@@ -306,4 +343,14 @@ if __name__ == "__main__":
     if a.rejudge:
         asyncio.run(rejudge(a.rejudge, a.tag, a.pace))
     else:
-        asyncio.run(main(a.limit, set(a.types.split(",")) if a.types else None, not a.no_judge, a.tag, a.k, a.pace))
+        asyncio.run(
+            main(
+                a.limit,
+                set(a.types.split(",")) if a.types else None,
+                not a.no_judge,
+                a.tag,
+                a.k,
+                a.pace,
+                set(a.ids.split(",")) if a.ids else None,
+            )
+        )

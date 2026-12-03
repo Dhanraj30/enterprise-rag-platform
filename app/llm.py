@@ -73,6 +73,9 @@ class LLMResult:
     input_tokens: int
     output_tokens: int
     latency_ms: float
+    # True when the provider stopped because it hit max_tokens. Reasoning models (gpt-oss, Claude with thinking)
+    # spend output tokens on reasoning first, so a small budget can cut the JSON answer off mid-object.
+    truncated: bool = False
 
 
 class LLMProvider(Protocol):
@@ -124,6 +127,7 @@ class AnthropicProvider:
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
             latency_ms=(time.perf_counter() - t) * 1000,
+            truncated=response.stop_reason == "max_tokens",
         )
 
 
@@ -171,7 +175,8 @@ class OpenAICompatProvider:
             break
         data = resp.json()
         try:
-            text = data["choices"][0]["message"]["content"] or ""
+            choice = data["choices"][0]
+            text = choice["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as e:
             raise LLMError(f"{self.name} unexpected response shape: {str(data)[:300]}") from e
         usage = data.get("usage") or {}
@@ -182,6 +187,7 @@ class OpenAICompatProvider:
             input_tokens=int(usage.get("prompt_tokens") or 0),
             output_tokens=int(usage.get("completion_tokens") or 0),
             latency_ms=(time.perf_counter() - t) * 1000,
+            truncated=choice.get("finish_reason") == "length",
         )
 
 
