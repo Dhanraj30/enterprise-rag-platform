@@ -265,7 +265,7 @@ def build_provider(s: Settings) -> LLMProvider:
             "gemini",
             "https://generativelanguage.googleapis.com/v1beta/openai",
             s.gemini_api_key,
-            s.llm_model or "gemini-2.5-flash-lite",
+            s.llm_model or "gemini-3.5-flash-lite",  # 2.5-flash-lite is retired for new users (checked 2026-12-04)
         )
     if p == "ollama":
         return OpenAICompatProvider(
