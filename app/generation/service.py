@@ -150,8 +150,8 @@ async def answer_question(
         embedder=get_embedding_provider(),
         reranker=get_reranker(),
         mode=mode,
-        top_k=top_k,
-        rerank=True,
+        top_k=max(top_k * 3, 12),  # over-fetch: per-document cap + dedupe still leave top_k pieces
+        rerank=None,  # server default (RERANK_ENABLED, measured off)
     )
     retrieval_ms = res.latency_ms
     best = res.hits[0].score if res.hits else None
@@ -188,7 +188,9 @@ async def answer_question(
         return result
 
     # 3. context assembly
-    trace = assemble(res.hits, max_tokens=s.max_context_tokens, max_items=top_k)
+    trace = assemble(
+        res.hits, max_tokens=s.max_context_tokens, max_items=top_k, max_per_document=s.max_chunks_per_document
+    )
     user_prompt = build_user_prompt(question, render_evidence(trace))
 
     # 4. LLM

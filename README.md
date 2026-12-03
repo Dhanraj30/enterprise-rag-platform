@@ -72,16 +72,27 @@ confidential memo (cross-tenant leak test). `scripts/build_corpus_formats.py` re
 
 | config | recall@5 | MRR | ACL leaks | p50 ms | p95 ms |
 |---|---|---|---|---|---|
-| dense (bge-small-en-v1.5, HNSW) | 0.905 | 0.764 | 0 | 6.8 | 8.0 |
-| keyword (Postgres FTS, OR terms) | 0.862 | 0.608 | 0 | 2.2 | 5.3 |
-| **hybrid (RRF)** | **0.940** | **0.816** | 0 | 8.4 | 11.9 |
-| hybrid + MiniLM cross-encoder rerank | 0.905 | 0.736 | 0 | 522.4 | 589.6 |
+| dense (bge-small-en-v1.5, HNSW) | 0.905 | 0.764 | 0 | 7.1 | 9.0 |
+| keyword (Postgres FTS, OR terms) + exact identifiers | 0.871 | 0.620 | 0 | 2.3 | 7.1 |
+| **hybrid (RRF of dense + keyword + exact) — default** | **0.957** | **0.833** | 0 | 9.0 | 13.1 |
+| hybrid + MiniLM cross-encoder rerank | 0.905 | 0.736 | 0 | 549.2 | 646.1 |
 
-Honest notes: on the earlier 53-doc corpus every config scored 1.000 (saturated). On the realistic corpus hybrid wins,
-and the small reranker *lowers* recall and MRR while costing ~500 ms, so it is a measured cost, not an assumed benefit;
-Milestone 5 evaluates a stronger reranker and conditional reranking. Keyword recall was 0.333 before switching from AND
-to OR term semantics — query construction mattered more than any model choice. Misses concentrate on identifiers
-(`INC-2026-003` is tokenised apart), facts buried in noisy meeting notes, and long-document competition.
+Honest notes: on the earlier 53-doc corpus every config scored 1.000 (saturated). On the realistic corpus hybrid wins.
+The small reranker *lowers* recall and MRR while costing ~500 ms, so it is **off by default** (`RERANK_ENABLED`) until a
+stronger reranker is measured. Two eval-driven fixes so far: keyword recall 0.333 → 0.976 by switching AND → OR term
+semantics, and hybrid 0.940 → 0.957 by adding a literal retriever for identifiers like `INC-2026-003` (which the text
+parser otherwise splits into `inc`, `2026`, `003`). Remaining misses: facts buried in noisy meeting notes and
+long-document competition (Milestone 6: recency signals, parent-child retrieval).
+
+## Evaluation (Milestone 5)
+
+`datasets/rag/golden.jsonl`: **150 questions** generated from the corpus design (not from document wording): 50 direct,
+25 multi-hop, 20 temporal, 20 unanswerable, 15 conflicting (incl. 4 no-conflict controls), 20 ACL/isolation.
+`scripts/eval_generation.py` runs the real `/ask` pipeline and reports abstention accuracy (false-abstain and
+false-answer rates), evidence recall, citation precision, hallucinated citations, ACL leaks, LLM-judged correctness and
+faithfulness (judge = a different model than the answerer), p50/p95 latency, tokens and cost per question. Runs are
+sliced (`--limit`, `--types`) to fit free-tier budgets; results are versioned under `datasets/rag/results/`.
+Generation numbers are published here once measured.
 
 ## Production features
 

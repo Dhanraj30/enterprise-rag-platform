@@ -94,7 +94,7 @@ async def main(k: int, out: Path) -> None:
                 mrrs.append(mrr)
                 for tag in c["tags"]:
                     per_tag[name][tag].append(recall)
-                if not found and rerank and mode == "hybrid":
+                if not found and not rerank and mode == "hybrid":  # misses of the production default config
                     print(f"  MISS [{name}] {c['id']}: {c['q']!r} → expected {c['expect']}, got {got[:3]}")
             results[name] = {
                 "recall@k": round(statistics.mean(recalls), 3),

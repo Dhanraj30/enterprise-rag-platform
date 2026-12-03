@@ -1,0 +1,245 @@
+"""End-to-end generation evaluation on datasets/rag/golden.jsonl (Milestone 5).
+
+    uv run python -m scripts.eval_generation --limit 20            # a slice (free-tier budgets!)
+    uv run python -m scripts.eval_generation --types acl,unanswerable
+    uv run python -m scripts.eval_generation --no-judge           # retrieval/abstention/citation metrics only
+    uv run python -m scripts.eval_generation --tag haiku           # name this run in the results file
+
+Per question the harness calls the real pipeline (answer_question) with the configured LLM_PROVIDER and records:
+- retrieval:  recall@k of expected documents among the *included evidence* (what the model actually saw)
+- abstention: must_abstain vs abstained → abstention accuracy, plus false-abstain / false-answer rates
+- citations:  citation precision (cited documents ∈ expected documents), dropped (hallucinated) citation count
+- ACL:        forbidden documents among citations or evidence → must be 0
+- correctness & faithfulness (optional, LLM judge): the judge compares the answer to gold_answer and checks each
+  claim is supported by the cited excerpts. JUDGE_PROVIDER should differ from LLM_PROVIDER (self-grading bias).
+- cost/latency: tokens, USD (when a price is known), retrieval / LLM / total ms → p50/p95
+
+Outputs: datasets/rag/results/generation_<tag>_<timestamp>.json (summary + per-question rows). Every run is
+budgeted: `--limit` and `--types` exist because free tiers are small (Groq ≈ 200k tokens/day ≈ 60 questions).
+"""
+
+import argparse
+import asyncio
+import json
+import statistics
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlalchemy import select
+
+from app import db
+from app.auth import TenantContext
+from app.config import get_settings
+from app.generation.service import answer_question, parse_model_json
+from app.llm import LLMError, LLMProvider, build_provider, get_llm_provider
+from app.models import Role, Tenant
+
+GOLDEN = Path(__file__).resolve().parents[1] / "datasets" / "rag" / "golden.jsonl"
+RESULTS = Path(__file__).resolve().parents[1] / "datasets" / "rag" / "results"
+
+JUDGE_SYSTEM = """You are a strict grader for a retrieval-augmented QA system. You will be given a question, a gold answer,
+the system's answer, and the evidence excerpts the system cited. Grade two things independently:
+
+1. correctness (0, 0.5, 1): does the system answer convey the same facts as the gold answer? 1 = all key facts
+   (numbers, dates, names) match; 0.5 = partially correct or missing a key fact; 0 = wrong, contradicts, or empty
+   when an answer was expected. If the gold answer says "(abstain)" the system is correct only if it abstained.
+2. faithfulness (0, 0.5, 1): is every factual claim in the system answer supported by the cited excerpts? 1 = fully
+   supported; 0.5 = mostly supported with minor unsupported detail; 0 = contains claims not in the excerpts.
+   An abstention with no claims is faithfulness 1.
+
+Respond with JSON only: {"correctness": <0|0.5|1>, "faithfulness": <0|0.5|1>, "reason": "<one sentence>"}"""
+
+
+def stem(title: str) -> str:
+    return Path(title).stem
+
+
+def pct(xs: list[float], p: float) -> float | None:
+    if not xs:
+        return None
+    xs = sorted(xs)
+    return round(xs[min(len(xs) - 1, round(p * (len(xs) - 1)))], 1)
+
+
+def mean(xs: list[float]) -> float | None:
+    return round(statistics.mean(xs), 3) if xs else None
+
+
+async def judge(llm: LLMProvider, case: dict, answer: str, excerpts: list[str]) -> dict:
+    user = (
+        f"Question: {case['question']}\n\nGold answer: {case['gold_answer']}\n\nSystem answer: {answer or '(empty)'}\n\n"
+        "Cited excerpts:\n" + ("\n---\n".join(excerpts) if excerpts else "(none)")
+    )
+    try:
+        res = await llm.complete(JUDGE_SYSTEM, user, max_tokens=200)
+    except LLMError as e:
+        return {"correctness": None, "faithfulness": None, "reason": f"judge error: {e}", "judge_tokens": 0}
+    parsed = parse_model_json(res.text) or {}
+    return {
+        "correctness": parsed.get("correctness"),
+        "faithfulness": parsed.get("faithfulness"),
+        "reason": parsed.get("reason"),
+        "judge_tokens": res.input_tokens + res.output_tokens,
+    }
+
+
+async def main(limit: int | None, types: set[str] | None, use_judge: bool, tag: str, k: int) -> None:
+    s = get_settings()
+    await db.init_engine(s.database_url)
+    assert db.SessionLocal is not None
+    llm = get_llm_provider()
+    judge_llm: LLMProvider | None = None
+    if use_judge:
+        if s.judge_provider:
+            judge_llm = build_provider(
+                s.model_copy(update={"llm_provider": s.judge_provider, "llm_model": s.judge_model})
+            )
+        else:
+            judge_llm = llm
+            print("WARNING: JUDGE_PROVIDER not set — the answering model grades itself (biased). Set JUDGE_PROVIDER.")
+
+    cases = [json.loads(line) for line in GOLDEN.read_text().splitlines() if line.strip()]
+    if types:
+        cases = [c for c in cases if c["type"] in types]
+    if limit:
+        cases = cases[:limit]
+
+    rows: list[dict] = []
+    async with db.SessionLocal() as session:
+        tenants = {t.slug: t for t in (await session.scalars(select(Tenant))).all()}
+        for i, c in enumerate(cases, 1):
+            tenant = TenantContext(
+                tenant_id=tenants[c["tenant"]].id, role=Role(c["role"]), api_key_id=tenants[c["tenant"]].id
+            )
+            t0 = time.perf_counter()
+            try:
+                r = await answer_question(session, tenant, c["question"], llm=llm, top_k=k)
+            except LLMError as e:
+                print(f"  [{i}/{len(cases)}] {c['id']} LLM error: {e}")
+                rows.append({"id": c["id"], "type": c["type"], "error": str(e)})
+                continue
+            wall_ms = (time.perf_counter() - t0) * 1000
+
+            seen_docs = {stem(e.document_title) for e in r.context.included}
+            cited_docs = [stem(x.document_title) for x in r.citations]
+            expected = set(c["expected_docs"])
+            forbid = set(c.get("forbid_docs", []))
+            row = {
+                "id": c["id"],
+                "type": c["type"],
+                "tenant": c["tenant"],
+                "role": c["role"],
+                "question": c["question"],
+                "gold_answer": c["gold_answer"],
+                "answer": r.answer,
+                "abstained": r.abstained,
+                "abstain_reason": r.abstain_reason,
+                "must_abstain": c["must_abstain"],
+                "abstain_correct": r.abstained == c["must_abstain"],
+                "evidence_recall": (len(expected & seen_docs) / len(expected)) if expected else None,
+                "citation_precision": (sum(1 for d in cited_docs if d in expected) / len(cited_docs))
+                if cited_docs
+                else None,
+                "cited_docs": cited_docs,
+                "dropped_citations": len(r.dropped_citations),
+                "acl_leak": bool((forbid & seen_docs) or (forbid & set(cited_docs))),
+                "input_tokens": r.input_tokens,
+                "output_tokens": r.output_tokens,
+                "cost_usd": r.cost_usd,
+                "retrieval_ms": round(r.retrieval_ms, 1),
+                "llm_ms": round(r.llm_ms, 1),
+                "total_ms": round(wall_ms, 1),
+                "provider": r.provider,
+                "model": r.model,
+            }
+            if judge_llm is not None:
+                row.update(await judge(judge_llm, c, r.answer, [x.excerpt for x in r.citations]))
+            rows.append(row)
+            flag = "✓" if row["abstain_correct"] and not row["acl_leak"] else "✗"
+            print(
+                f"  [{i}/{len(cases)}] {flag} {c['id']} {c['type']:12} abst={r.abstained!s:5} cites={len(cited_docs)} "
+                f"corr={row.get('correctness')} faith={row.get('faithfulness')} {wall_ms:.0f}ms"
+            )
+
+    ok = [r for r in rows if "error" not in r]
+    by_type: dict[str, dict] = {}
+    for t in sorted({r["type"] for r in ok}):
+        sub = [r for r in ok if r["type"] == t]
+        by_type[t] = {
+            "n": len(sub),
+            "abstention_accuracy": mean([float(r["abstain_correct"]) for r in sub]),
+            "evidence_recall": mean([r["evidence_recall"] for r in sub if r["evidence_recall"] is not None]),
+            "citation_precision": mean([r["citation_precision"] for r in sub if r["citation_precision"] is not None]),
+            "correctness": mean([r["correctness"] for r in sub if isinstance(r.get("correctness"), int | float)]),
+            "faithfulness": mean([r["faithfulness"] for r in sub if isinstance(r.get("faithfulness"), int | float)]),
+            "acl_leaks": sum(1 for r in sub if r["acl_leak"]),
+        }
+    summary = {
+        "tag": tag,
+        "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
+        "questions": len(rows),
+        "errors": len(rows) - len(ok),
+        "answer_provider": llm.name,
+        "answer_model": llm.model,
+        "judge": (judge_llm.name + ":" + judge_llm.model) if judge_llm else None,
+        "k": k,
+        "max_context_tokens": s.max_context_tokens,
+        "rerank_enabled": s.rerank_enabled,
+        "overall": {
+            "abstention_accuracy": mean([float(r["abstain_correct"]) for r in ok]),
+            "false_abstain_rate": mean(
+                [float(r["abstained"] and not r["must_abstain"]) for r in ok if not r["must_abstain"]]
+            ),
+            "false_answer_rate": mean([float(not r["abstained"]) for r in ok if r["must_abstain"]]),
+            "evidence_recall": mean([r["evidence_recall"] for r in ok if r["evidence_recall"] is not None]),
+            "citation_precision": mean([r["citation_precision"] for r in ok if r["citation_precision"] is not None]),
+            "correctness": mean([r["correctness"] for r in ok if isinstance(r.get("correctness"), int | float)]),
+            "faithfulness": mean([r["faithfulness"] for r in ok if isinstance(r.get("faithfulness"), int | float)]),
+            "acl_leaks": sum(1 for r in ok if r["acl_leak"]),
+            "hallucinated_citations": sum(r["dropped_citations"] for r in ok),
+            "p50_ms": pct([r["total_ms"] for r in ok], 0.5),
+            "p95_ms": pct([r["total_ms"] for r in ok], 0.95),
+            "llm_p50_ms": pct([r["llm_ms"] for r in ok], 0.5),
+            "input_tokens": sum(r["input_tokens"] for r in ok),
+            "output_tokens": sum(r["output_tokens"] for r in ok),
+            "judge_tokens": sum(r.get("judge_tokens") or 0 for r in ok),
+            "cost_usd": round(sum(r["cost_usd"] or 0 for r in ok), 4),
+            "cost_per_question_usd": round(sum(r["cost_usd"] or 0 for r in ok) / len(ok), 6) if ok else None,
+        },
+        "by_type": by_type,
+    }
+
+    print("\n=== generation eval ===")
+    print(json.dumps({k_: v for k_, v in summary.items() if k_ != "by_type"}, indent=2))
+    print("\nby type:")
+    print(f"| {'type':13} | n  | abst.acc | ev.recall | cite.prec | correct | faithful | ACL leaks |")
+    print("|---------------|----|----------|-----------|-----------|---------|----------|-----------|")
+    for t, v in by_type.items():
+        f = lambda x: "  -  " if x is None else f"{x:5.3f}"  # noqa: E731
+        print(
+            f"| {t:13} | {v['n']:2d} | {f(v['abstention_accuracy']):>8} | {f(v['evidence_recall']):>9} | "
+            f"{f(v['citation_precision']):>9} | {f(v['correctness']):>7} | {f(v['faithfulness']):>8} | {v['acl_leaks']:9d} |"
+        )
+
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    out = RESULTS / f"generation_{tag}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}.json"
+    out.write_text(json.dumps({"summary": summary, "rows": rows}, indent=2, default=str) + "\n")
+    print(f"\nsaved {out}")
+    await db.dispose_engine()
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument(
+        "--types",
+        type=str,
+        default=None,
+        help="comma-separated: direct,multi_hop,temporal,unanswerable,conflicting,acl",
+    )
+    ap.add_argument("--no-judge", action="store_true")
+    ap.add_argument("--tag", type=str, default="run")
+    ap.add_argument("--k", type=int, default=8)
+    a = ap.parse_args()
+    asyncio.run(main(a.limit, set(a.types.split(",")) if a.types else None, not a.no_judge, a.tag, a.k))

@@ -17,10 +17,12 @@ from typing import Literal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import TenantContext
+from app.config import get_settings
 from app.embeddings import EmbeddingProvider
 from app.rerank import Reranker
 from app.retrieval.base import Candidate
 from app.retrieval.dense import dense_search
+from app.retrieval.exact import exact_search, extract_identifiers
 from app.retrieval.fusion import rrf_fuse
 from app.retrieval.keyword import keyword_search
 
@@ -46,8 +48,10 @@ async def search(
     reranker: Reranker,
     mode: Mode = "hybrid",
     top_k: int = 5,
-    rerank: bool = True,
+    rerank: bool | None = None,
 ) -> SearchResult:
+    if rerank is None:
+        rerank = get_settings().rerank_enabled  # measured: off by default (note 05)
     t0 = time.perf_counter()
     timings: dict[str, float] = {}
     pool = max(CANDIDATE_POOL, top_k)
@@ -66,10 +70,21 @@ async def search(
         keyword = await keyword_search(session, tenant, query, pool)
         timings["keyword"] = (time.perf_counter() - t) * 1000
 
+    # Identifier-shaped tokens (INC-2026-003, FLEET-4821, fleet.telemetry.v2) get a literal-match retriever as well;
+    # neither embeddings nor the stemmed text index can find these reliably.
+    exact: list[Candidate] = []
+    identifiers = extract_identifiers(query)
+    if identifiers and mode in ("keyword", "hybrid"):
+        t = time.perf_counter()
+        exact = await exact_search(session, tenant, identifiers, pool)
+        timings["exact"] = (time.perf_counter() - t) * 1000
+
     if mode == "hybrid":
-        candidates = rrf_fuse(dense, keyword)
+        candidates = rrf_fuse(dense, keyword, exact) if exact else rrf_fuse(dense, keyword)
+    elif mode == "keyword":
+        candidates = rrf_fuse(keyword, exact) if exact else keyword
     else:
-        candidates = dense or keyword
+        candidates = dense
 
     if rerank and candidates:
         t = time.perf_counter()

@@ -10,11 +10,12 @@ Python 3.12, FastAPI, PostgreSQL + **pgvector** (vectors, HNSW) + Postgres full-
 `fake` providers for tests), local disk / S3 for files, minimal UI, structured logs + OpenTelemetry, Docker Compose,
 AWS (ECS or EC2 + RDS + S3), pytest (own `*_test` database, migrations applied, tables truncated per test).
 
-Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ + production slice ✅ (2026-12-02; live LLM numbers pending a key). Corpus 130 docs / 3 tenants /
-3 formats / 792 chunks. Retrieval eval (61 q, k=5): hybrid recall 0.940 / MRR 0.816 (best); MiniLM reranker LOWERS recall to
-0.905 at +500 ms → off by default until a better reranker is measured (M5). Known misses: identifiers (INC-2026-003 tokenised
-apart), facts in noisy meeting notes, long-doc competition. Ops: request ids, JSON logs, /ready, per-key rate limits, reaper,
-document versioning with atomic retire, /admin/stats, non-root Docker, CI alembic check.
+Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ (2026-12-03; live LLM numbers pending the user's key). Corpus 130 docs /
+3 tenants / 3 formats / 792 chunks. Retrieval eval (61 q, k=5): hybrid+exact recall 0.957 / MRR 0.833 (default); MiniLM reranker
+lowers recall → RERANK_ENABLED=false. Golden set: datasets/rag/golden.jsonl (150 q, 6 types). Harness: scripts/eval_generation.py
+(JUDGE_PROVIDER must differ from LLM_PROVIDER). Budget: Groq free ≈ 60 questions/day → run eval in slices (--limit/--types).
+Remaining misses: facts in noisy meeting notes, long-doc competition → M6 (recency signals, parent-child, query planner).
+Ops: request ids, JSON logs, /ready, per-key rate limits, reaper, document versioning with atomic retire, /admin/stats, non-root Docker.
 
 LLM (M4): `LLMProvider` adapter — Anthropic SDK (claude-haiku-5-5, effort low, cached system prompt) · OpenAI-compatible client
 for Groq (dev default, free) / Gemini / Ollama · fake for tests. Strict JSON answer; citations validated server-side; uncited

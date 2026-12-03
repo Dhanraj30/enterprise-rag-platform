@@ -64,7 +64,7 @@ class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     mode: str = Field(default="hybrid", pattern="^(dense|keyword|hybrid)$")
     top_k: int = Field(default=5, ge=1, le=50)
-    rerank: bool = True
+    rerank: bool | None = None  # None → server default (RERANK_ENABLED)
 
 
 class SearchHit(BaseModel):

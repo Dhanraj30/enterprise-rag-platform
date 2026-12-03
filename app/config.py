@@ -62,10 +62,20 @@ class Settings(BaseSettings):
     llm_input_usd_per_m: float | None = None  # price per 1M input tokens, for cost-per-query; None = unknown/free
     llm_output_usd_per_m: float | None = None
 
+    # Retrieval
+    rerank_enabled: bool = False  # measured on the 130-doc corpus: MiniLM rerank lowered recall and added ~500 ms
+    max_chunks_per_document: int = 3  # context diversity: a 78-chunk handbook must not crowd out other sources
+
     # Generation / context engineering
     max_context_tokens: int = 3000  # evidence budget handed to the model
     max_answer_tokens: int = 600
-    abstain_min_score: float = 0.0  # best reranker score below this → abstain without calling the LLM
+    # Weak-evidence gate. Score semantics depend on the last scoring stage: RRF fusion scores (~0.01–0.035) when
+    # rerank is off, cross-encoder logits when on. 0.0 disables the gate for RRF (all positive); tune in M5.
+    abstain_min_score: float = 0.0
+
+    # Evaluation (M5): the judge model should differ from the answering model to limit self-grading bias.
+    judge_provider: Literal["groq", "gemini", "ollama", "anthropic", "openai_compat", "fake"] | None = None
+    judge_model: str | None = None
 
 
 @lru_cache

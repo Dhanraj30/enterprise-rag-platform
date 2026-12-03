@@ -54,16 +54,22 @@ def _overlap(a: set[str], b: set[str]) -> float:
     return len(a & b) / len(a | b) if a | b else 0.0
 
 
-def assemble(hits: list[Candidate], *, max_tokens: int, max_items: int = 8) -> ContextTrace:
+def assemble(
+    hits: list[Candidate], *, max_tokens: int, max_items: int = 8, max_per_document: int | None = None
+) -> ContextTrace:
     trace = ContextTrace(budget_tokens=max_tokens)
     seen_sections: set[tuple[UUID, str | None]] = set()
     seen_words: list[set[str]] = []
+    per_doc: dict[UUID, int] = {}
 
     for cand in hits:
         key = (cand.document_id, cand.section_path)
         words = _words(cand.text)
         if key in seen_sections:
             trace.excluded.append(Excluded(cand.chunk_id, cand.document_title, "duplicate section"))
+            continue
+        if max_per_document is not None and per_doc.get(cand.document_id, 0) >= max_per_document:
+            trace.excluded.append(Excluded(cand.chunk_id, cand.document_title, f"max {max_per_document} per document"))
             continue
         if any(_overlap(words, w) >= 0.8 for w in seen_words):
             trace.excluded.append(Excluded(cand.chunk_id, cand.document_title, "near-duplicate text"))
@@ -91,6 +97,7 @@ def assemble(hits: list[Candidate], *, max_tokens: int, max_items: int = 8) -> C
         trace.used_tokens += tokens
         seen_sections.add(key)
         seen_words.append(words)
+        per_doc[cand.document_id] = per_doc.get(cand.document_id, 0) + 1
     return trace
 
 
