@@ -7,7 +7,7 @@ answers grounded in retrieved evidence with citations, or an honest "not enough 
 
 ## Stack
 
-Python 3.12 · FastAPI · PostgreSQL 17 + pgvector (dense) + full-text search (sparse) · SQLAlchemy 2 (async) · Alembic ·
+Python 3.12 · FastAPI · PostgreSQL 17 + pgvector (dense) + full-text search (sparse) · Redis 7 · SQLAlchemy 2 (async) · Alembic ·
 local ONNX embeddings/reranker (fastembed) · Claude API for generation · Docker Compose · GitHub Actions · pytest
 
 ## Run locally
@@ -110,5 +110,10 @@ at latest migration, LLM configured, queue depth) · per-API-key token-bucket ra
 reaper (lease) · document versioning: `PUT /documents/{id}` keeps the old version searchable until the new one is
 indexed, then retires it atomically · `/admin/stats` (abstain rate, p50/p95, tokens, cost) · safe 500 envelope ·
 non-root container with healthcheck · CI: lint, format, `alembic check`, tests, Docker build.
+
+**Redis** (fail-open accelerator, never a source of truth): answer cache keyed by tenant + ACL scope + corpus
+version (a content change bumps the version, so stale answers become unreachable instantly) — measured hit 5.6 ms vs
+1,022 ms miss, 0 tokens · token-bucket rate limits shared across API replicas (atomic Lua script) · per-tenant daily
+LLM token budget (429 until 00:00 UTC) · cache hit rate and budget usage in `/admin/stats`.
 
 Spec: [`ContextIQ_Claude (1).md`](./ContextIQ_Claude%20(1).md) · Corpus design: [`datasets/corpus/DESIGN.md`](./datasets/corpus/DESIGN.md)

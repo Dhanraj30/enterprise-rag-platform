@@ -129,3 +129,4 @@ class AskResponse(BaseModel):
     model: str | None
     usage: dict[str, float | int | None]
     latency_ms: dict[str, float]
+    cached: bool = False  # served from the Redis answer cache (0 tokens)

@@ -32,6 +32,7 @@ os.environ["DATABASE_URL"] = f"{_ADMIN_URL}/{TEST_DB_NAME}"
 os.environ["EMBEDDING_PROVIDER"] = "fake"
 os.environ["RERANKER_PROVIDER"] = "fake"
 os.environ["LLM_PROVIDER"] = "fake"
+os.environ["REDIS_URL"] = "fake://"  # in-memory fakeredis: real Redis semantics incl. Lua, no container needed
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="contextiq-test-")
 
 from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
@@ -68,6 +69,10 @@ async def client() -> AsyncIterator[AsyncClient]:
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as c:
             yield c
+        from app import cache
+
+        if cache.client() is not None:
+            await cache.client().flushall()
         assert db.engine is not None
         tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
         async with db.engine.begin() as conn:

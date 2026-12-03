@@ -157,6 +157,9 @@ async def main() -> None:
 
     configure_logging(settings.log_level, json_logs=settings.json_logs)
     await db.init_engine(settings.database_url)
+    from app import cache
+
+    await cache.init_redis(settings.redis_url)  # the worker bumps corpus versions after indexing
     get_embedding_provider()  # load the model once, up front, so the first job doesn't pay for it
     log.info("worker started; polling every %.1fs", settings.worker_poll_seconds)
 

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app import db, observability
+from app import cache, db, observability
 from app.config import get_settings
 from app.routers import admin, ask, documents, health, search
 
@@ -16,7 +16,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     observability.configure_logging(settings.log_level, json_logs=settings.json_logs)
     await db.init_engine(settings.database_url)
+    await cache.init_redis(settings.redis_url)
     yield
+    await cache.close_redis()
     await db.dispose_engine()
 
 

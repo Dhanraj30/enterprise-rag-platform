@@ -14,6 +14,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app import cache
 from app.config import get_settings
 from app.embeddings import EmbeddingProvider
 from app.ingestion.chunking import chunk_blocks
@@ -92,7 +93,10 @@ async def ingest_version(
             .values(valid_to=now)
         )
     document.status = DocumentStatus.INDEXED
-    document.mime_type = document.mime_type  # unchanged; kept explicit for readers of this block
     await session.commit()
+    # What this tenant can retrieve just changed → every cached answer for the tenant is now unreachable.
+    # After commit, never before: a bump for content that then rolls back would only cost a cache miss, but a
+    # bump that happens *before* the new chunks are visible could cache an answer built from the old content.
+    await cache.bump_corpus_version(document.tenant_id)
     log.info("indexed version %s (%s): %d chunks", version.id, document.title, len(drafts))
     return len(drafts)

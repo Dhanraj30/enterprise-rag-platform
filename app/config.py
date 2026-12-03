@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     worker_poll_seconds: float = 2.0
     job_lease_seconds: int = 600  # a job 'processing' longer than this is presumed orphaned (worker died) → requeued
 
+    # Redis (cache, shared rate limits, token budgets). Empty → disabled (fail open). `fake://` → in-memory (tests).
+    redis_url: str = "redis://localhost:6379/0"
+    answer_cache_ttl_seconds: int = 3600  # also bounds staleness if a corpus-version bump is lost while Redis is down
+    tenant_daily_token_budget: int = 0  # LLM tokens per tenant per UTC day; 0 = unlimited
+
     # Ops
     json_logs: bool = True
     rate_limit_per_minute: int = 120  # per API key, all endpoints

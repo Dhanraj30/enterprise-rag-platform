@@ -234,6 +234,7 @@ class QueryLog(Base):
     retrieval_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     llm_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     total_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    cache_hit: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     created_at: Mapped[datetime] = created_at_col()
 
 

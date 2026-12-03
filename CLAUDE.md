@@ -16,6 +16,10 @@ lowers recall → RERANK_ENABLED=false. Golden set: datasets/rag/golden.jsonl (1
 (JUDGE_PROVIDER must differ from LLM_PROVIDER). Budget: Groq free ≈ 60 questions/day → run eval in slices (--limit/--types).
 Remaining misses: facts in noisy meeting notes, long-doc competition → M6 (recency signals, parent-child, query planner).
 Ops: request ids, JSON logs, /ready, per-key rate limits, reaper, document versioning with atomic retire, /admin/stats, non-root Docker.
+Redis (2026-12-04, note 07): answer cache (key = tenant + ACL scope + corpus version + normalised question/mode/top_k/model; bump
+cv:{tenant} AFTER any commit that changes retrievable content), Lua token-bucket limits shared across replicas, per-tenant daily
+token budget. Fail open: Redis down → no cache, local limits, /ready 'degraded'. Job queue stays in Postgres (not Redis).
+Judge: Gemini gemini-3.5-flash-lite via Google auth key (AQ., Bearer). Slice 1 of 150 golden q measured; conflicting = weakest.
 
 LLM (M4): `LLMProvider` adapter — Anthropic SDK (claude-haiku-5-5, effort low, cached system prompt) · OpenAI-compatible client
 for Groq (dev default, free) / Gemini / Ollama · fake for tests. Strict JSON answer; citations validated server-side; uncited

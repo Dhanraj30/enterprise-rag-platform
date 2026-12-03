@@ -22,6 +22,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import cache
 from app.auth import TenantContext
 from app.config import get_settings
 from app.embeddings import get_embedding_provider
@@ -33,6 +34,15 @@ from app.rerank import get_reranker
 from app.retrieval.service import Mode, search
 
 log = logging.getLogger(__name__)
+
+
+class BudgetExceeded(RuntimeError):
+    """The tenant has spent its daily LLM token budget. Checked before the call (the gate is soft by one request)."""
+
+    def __init__(self, used: int, limit: int) -> None:
+        super().__init__(f"daily LLM token budget exhausted ({used}/{limit})")
+        self.used, self.limit = used, limit
+
 
 _JSON_BLOCK = re.compile(r"\{.*\}", re.S)
 _CITE = re.compile(r"\[(\d+)\]")
@@ -194,7 +204,12 @@ async def answer_question(
     user_prompt = build_user_prompt(question, render_evidence(trace))
 
     # 4. LLM
+    if s.tenant_daily_token_budget > 0:
+        used = await cache.tokens_used_today(tenant.tenant_id)
+        if used >= s.tenant_daily_token_budget:
+            raise BudgetExceeded(used, s.tenant_daily_token_budget)
     llm_result = await llm.complete(SYSTEM_PROMPT, user_prompt, max_tokens=s.max_answer_tokens)  # may raise LLMError
+    await cache.add_tokens(tenant.tenant_id, llm_result.input_tokens + llm_result.output_tokens)
 
     # 5. parse + validate
     parsed = parse_model_json(llm_result.text)
@@ -265,6 +280,38 @@ async def log_query(session: AsyncSession, tenant: TenantContext, r: AnswerResul
             total_ms=r.total_ms,
         )
     )
+    await _commit_log(session)
+
+
+async def log_cache_hit(
+    session: AsyncSession, tenant: TenantContext, question: str, mode: str, payload: dict, total_ms: float
+) -> None:
+    """A cache hit is still a question asked: log it (0 tokens, 0 cost) so hit rate and p50 are visible in SQL."""
+    session.add(
+        QueryLog(
+            tenant_id=tenant.tenant_id,
+            api_key_id=tenant.api_key_id,
+            question=question[:2000],
+            mode=mode,
+            abstained=payload["abstained"],
+            abstain_reason=payload.get("abstain_reason"),
+            citation_count=len(payload.get("citations") or []),
+            dropped_citation_count=len(payload.get("dropped_citations") or []),
+            llm_provider=payload.get("provider"),
+            llm_model=payload.get("model"),
+            input_tokens=0,
+            output_tokens=0,
+            cost_usd=0.0,
+            retrieval_ms=0.0,
+            llm_ms=0.0,
+            total_ms=total_ms,
+            cache_hit=True,
+        )
+    )
+    await _commit_log(session)
+
+
+async def _commit_log(session: AsyncSession) -> None:
     try:
         await session.commit()
     except Exception:  # logging must never break answering

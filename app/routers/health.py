@@ -14,6 +14,7 @@ from alembic.script import ScriptDirectory
 from fastapi import APIRouter, Response, status
 from sqlalchemy import text
 
+from app import cache
 from app.config import get_settings
 from app.deps import DbSession
 from app.llm import LLMNotConfigured, build_provider
@@ -89,6 +90,14 @@ async def ready(session: DbSession, response: Response) -> dict:
         }
     except Exception as e:
         checks["queue"] = {"ok": False, "error": type(e).__name__}
+
+    # Redis is an accelerator (fail open): its absence degrades, it does not make the instance unready.
+    redis_ok, redis_err = await cache.ping()
+    checks["redis"] = {
+        "ok": redis_ok,
+        "status": "ok" if redis_ok else "degraded",
+        **({"error": redis_err} if redis_err else {}),
+    }
 
     if not ok:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

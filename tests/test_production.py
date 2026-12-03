@@ -56,8 +56,8 @@ async def test_ask_rate_limit_returns_429_with_retry_after(
     client: AsyncClient, tenants: dict[str, TenantFixture]
 ) -> None:
     general, ask = limiters()
-    general.reset()
-    ask.reset()
+    await general.reset()
+    await ask.reset()
     ask.rate_per_minute, old_burst = 3, ask.burst
     ask.burst = 3
     try:
@@ -72,8 +72,8 @@ async def test_ask_rate_limit_returns_429_with_retry_after(
         assert r2.status_code == 200
     finally:
         ask.rate_per_minute, ask.burst = 20, old_burst
-        ask.reset()
-        general.reset()
+        await ask.reset()
+        await general.reset()
 
 
 # --- document versioning -----------------------------------------------------------------------------

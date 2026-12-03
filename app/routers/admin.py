@@ -8,6 +8,8 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import text
 
+from app import cache
+from app.config import get_settings
 from app.deps import CurrentTenant, DbSession
 from app.models import Role
 
@@ -52,7 +54,8 @@ async def stats(
                        percentile_cont(0.5) WITHIN GROUP (ORDER BY total_ms)     AS p50_ms,
                        percentile_cont(0.95) WITHIN GROUP (ORDER BY total_ms)    AS p95_ms,
                        percentile_cont(0.95) WITHIN GROUP (ORDER BY llm_ms)      AS llm_p95_ms,
-                       coalesce(sum(dropped_citation_count), 0)                  AS dropped_citations
+                       coalesce(sum(dropped_citation_count), 0)                  AS dropped_citations,
+                       coalesce(avg(CASE WHEN cache_hit THEN 1 ELSE 0 END), 0)   AS cache_hit_rate
                   FROM query_logs
                  WHERE tenant_id = :t AND created_at >= now() - make_interval(hours => :hours)
                 """
@@ -87,5 +90,10 @@ async def stats(
             "p95_ms": round(float(q.p95_ms), 1) if q.p95_ms is not None else None,
             "llm_p95_ms": round(float(q.llm_p95_ms), 1) if q.llm_p95_ms is not None else None,
             "dropped_citations": int(q.dropped_citations),
+            "cache_hit_rate": round(float(q.cache_hit_rate), 3),
+        },
+        "llm_budget_today": {
+            "tokens_used": await cache.tokens_used_today(tenant.tenant_id),
+            "daily_limit": get_settings().tenant_daily_token_budget or None,
         },
     }

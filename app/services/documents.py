@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app import cache
 from app.auth import TenantContext
 from app.models import Chunk, Classification, Document, DocumentStatus, DocumentVersion, IngestionJob, JobStatus
 from app.storage import FileStorage, object_key
@@ -232,7 +233,9 @@ async def delete_document(session: AsyncSession, storage: FileStorage, document:
     """Remove bytes and rows. ON DELETE CASCADE takes versions, chunks and jobs with the document row,
     in the same transaction, so there is no window where a deleted document is still retrievable."""
     keys = [v.object_key for v in document.versions]
+    tenant_id = document.tenant_id
     await session.delete(document)
     await session.commit()
+    await cache.bump_corpus_version(tenant_id)  # cached answers citing this document must not be served again
     for key in keys:  # after commit: if this fails we leak a file, never a retrievable chunk
         await storage.delete(key)
