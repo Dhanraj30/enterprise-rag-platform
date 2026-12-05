@@ -16,7 +16,7 @@ from app.auth import TenantContext
 from app.config import get_settings
 from app.generation.service import strip_invalid_markers
 from app.generation.streaming import AnswerTextStreamer, sse
-from app.llm import FakeLLMProvider, LLMDelta, LLMRateLimited, LLMResult, get_llm_provider
+from app.llm import FakeLLMProvider, LLMDelta, LLMProgress, LLMRateLimited, LLMResult, get_llm_provider
 from app.models import ApiKey, QueryLog, Role, Tenant
 from app.routers.ask import ask_stream
 from app.schemas import AskRequest
@@ -37,8 +37,10 @@ def fake_llm() -> FakeLLMProvider:
     llm.queue.clear()
     llm.calls = 0
     llm.fail_mid_stream = False
+    llm.reasoning = ""
     yield llm
     llm.fail_mid_stream = False
+    llm.reasoning = ""
 
 
 def stream_all(streamer: AnswerTextStreamer, raw: str, cuts: list[int]) -> str:
@@ -318,6 +320,7 @@ async def test_openai_compat_stream_forwards_content_not_reasoning_and_reads_usa
     events = [ev async for ev in p.stream("sys", "user", max_tokens=100)]
     assert seen[0]["stream"] is True and seen[0]["stream_options"] == {"include_usage": True}
     assert isinstance(events[0], LLMDelta) and events[0].text == ""  # "accepted" marker
+    assert [e for e in events if isinstance(e, LLMProgress)] == [LLMProgress(1, 25)]  # counted, not forwarded
     texts = [e.text for e in events if isinstance(e, LLMDelta)]
     assert "".join(texts) == '{"answer": "24 days [1]"}'
     result = events[-1]
@@ -359,3 +362,73 @@ async def test_unexpected_failure_after_headers_is_an_error_event_not_a_silent_c
     assert events[-1] == ("error", {"status": 500, "detail": "internal error"})  # no internals leaked
     async with db.SessionLocal() as s:  # type: ignore[misc]
         assert (await s.scalars(select(QueryLog))).all() == []  # not mislabelled as client_disconnected
+
+
+async def test_openai_compat_counts_reasoning_content_variant() -> None:
+    import httpx
+
+    from app.llm import OpenAICompatProvider
+
+    body = _groq_sse(
+        {"choices": [{"delta": {"reasoning_content": "abcd"}}]},
+        {"choices": [{"delta": {"reasoning_content": "efgh"}}]},
+        {"choices": [{"delta": {"content": "ok"}}]},
+    )
+    p = OpenAICompatProvider("vllm", "https://example.invalid/v1", None, "m")
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=body))
+    p._client = httpx.AsyncClient(base_url="https://example.invalid/v1", transport=transport)
+    events = [ev async for ev in p.stream("sys", "user", max_tokens=10)]
+    assert [e for e in events if isinstance(e, LLMProgress)] == [LLMProgress(1, 4), LLMProgress(2, 8)]
+    assert events[-1].text == "ok"
+
+
+# --- thinking indicator -------------------------------------------------------------------------------------------
+
+
+async def test_thinking_events_come_before_the_answer_and_never_carry_the_reasoning(
+    client: AsyncClient, tenants: dict[str, TenantFixture], fake_llm: FakeLLMProvider
+) -> None:
+    await seed(client, tenants)
+    fake_llm.reasoning = "PRIVATE-THOUGHT: the evidence says 24 days, maybe mention carry-over. " * 3
+    r = await client.post("/ask/stream", headers=tenants["acme"].member, json={"question": Q})
+    events = parse_sse(r.text)
+    names = [e for e, _ in events]
+    assert names[0] == "evidence" and names[1] == "thinking" and names[-1] == "final"
+    assert max(i for i, n in enumerate(names) if n == "thinking") < names.index("delta")  # stops when text starts
+    assert all(set(d) == {"tokens"} and isinstance(d["tokens"], int) for e, d in events if e == "thinking")
+    last_count = [d["tokens"] for e, d in events if e == "thinking"][-1]
+    assert last_count == len(fake_llm.reasoning) // 4  # the final count is sent even though updates are throttled
+    assert "PRIVATE-THOUGHT" not in r.text  # a count crosses the wire, never the reasoning itself
+    assert deltas(events) == events[-1][1]["answer"]
+
+
+async def test_no_thinking_events_without_reasoning(
+    client: AsyncClient, tenants: dict[str, TenantFixture], fake_llm: FakeLLMProvider
+) -> None:
+    await seed(client, tenants)
+    assert "thinking" not in [e for e, _ in await stream(client, tenants["acme"].member)]
+
+
+async def test_disconnect_during_thinking_charges_the_reasoning(
+    client: AsyncClient, tenants: dict[str, TenantFixture], fake_llm: FakeLLMProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await seed(client, tenants)
+
+    async def thinking_stream(system: str, user: str, *, max_tokens: int):
+        yield LLMDelta("")
+        yield LLMProgress(100, 400)  # 400 characters of hidden reasoning ≈ 100 tokens, billed by the provider
+        yield LLMDelta('{"answer": "never reached"}')
+
+    monkeypatch.setattr(fake_llm, "stream", thinking_stream)
+    async with db.SessionLocal() as s:  # type: ignore[misc]
+        tenant = await s.scalar(select(Tenant).where(Tenant.slug == "acme"))
+        key = await s.scalar(select(ApiKey).where(ApiKey.tenant_id == tenant.id, ApiKey.role == Role.MEMBER))
+        ctx = TenantContext(tenant_id=tenant.id, role=Role.MEMBER, api_key_id=key.id)
+        resp = await ask_stream(tenant=ctx, session=s, body=AskRequest(question=Q))
+    body = resp.body_iterator
+    assert (await anext(body)).startswith("event: evidence")
+    assert (await anext(body)) == 'event: thinking\ndata: {"tokens": 100}\n\n'
+    await body.aclose()  # the user leaves while the model is still thinking
+    async with db.SessionLocal() as s:  # type: ignore[misc]
+        log = (await s.scalars(select(QueryLog))).one()
+    assert log.abstain_reason == "client_disconnected" and log.output_tokens == 100

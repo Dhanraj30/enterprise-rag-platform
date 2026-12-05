@@ -68,7 +68,8 @@ model invented, the context trace (which chunks were included/excluded and why),
 Answers with no valid citation become abstentions by design.
 
 `/ask/stream` runs the same pipeline and validation, and sends events: `evidence` (which passages the model is
-reading) → `delta` (answer text as it is written) → `final` (exactly the `/ask` JSON) or `error`. The model writes
+reading) → `thinking` (an estimated count of the model's hidden reasoning tokens, never the reasoning itself) →
+`delta` (answer text as it is written) → `final` (exactly the `/ask` JSON) or `error`. The model writes
 JSON; the server extracts only the answer string and checks every `[n]` marker against the evidence *while
 streaming*, so a client never sees JSON syntax or a citation the server would reject. Rate-limit, budget and provider
 errors that happen before the first byte keep real status codes (429 / 503 / 502). If the client disconnects, the

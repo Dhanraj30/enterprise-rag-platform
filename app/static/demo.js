@@ -17,6 +17,7 @@ $("ask").addEventListener("submit", async (ev) => {
   setBusy(true, "Searching documents…");
   const t0 = performance.now();
   let firstText = null;
+  let thought = null; // {tokens, firstAt}: the model's hidden reasoning, as a count only
 
   try {
     const resp = await fetch("/ask/stream", {
@@ -43,14 +44,23 @@ $("ask").addEventListener("submit", async (ev) => {
         const frame = buf.slice(0, i);
         buf = buf.slice(i + 2);
         const { event, data } = parseFrame(frame);
-        if (event === "evidence") onEvidence(data);
-        else if (event === "delta") {
+        if (event === "evidence") {
+          onEvidence(data);
+          setBusy(true, "Waiting for the model…");
+        } else if (event === "thinking") {
+          // The model reasons before it answers. We get a token estimate, never the reasoning text.
+          thought = { tokens: data.tokens, firstAt: thought ? thought.firstAt : performance.now() - t0 };
+          $("thinking").hidden = false;
+          $("thinking").textContent = data.tokens ? `Thinking… ~${data.tokens} tokens` : "Thinking…";
+          setBusy(true, "Thinking…");
+        } else if (event === "delta") {
           if (firstText === null && data.text) {
             firstText = performance.now() - t0;
+            $("thinking").hidden = true;
             setBusy(true, "Writing…");
           }
           $("answer").textContent += data.text;
-        } else if (event === "final") onFinal(data, firstText, performance.now() - t0);
+        } else if (event === "final") onFinal(data, firstText, performance.now() - t0, thought);
         else if (event === "error") throw new Error(`${data.status}: ${data.detail}`);
       }
     }
@@ -58,6 +68,7 @@ $("ask").addEventListener("submit", async (ev) => {
     if (e.name === "AbortError") setStatus("Stopped.");
     else setStatus(`Error — ${e.message}`);
   } finally {
+    $("thinking").hidden = true;
     $("answer").classList.remove("streaming");
     setBusy(false);
   }
@@ -79,7 +90,7 @@ function onEvidence(data) {
   $("sources").textContent = `Reading ${data.evidence.length} passages from ${titles.length} document(s): ${titles.join(", ")}`;
 }
 
-function onFinal(r, firstText, total) {
+function onFinal(r, firstText, total, thought) {
   // The final event is authoritative: replace the streamed text with the validated answer.
   const answer = $("answer");
   answer.textContent = r.answer;
@@ -99,6 +110,7 @@ function onFinal(r, firstText, total) {
   }
   const parts = [];
   if (r.cached) parts.push("cached answer");
+  if (thought) parts.push(`thinking from ${Math.round(thought.firstAt)} ms (~${thought.tokens} tokens)`);
   if (firstText !== null && !r.cached) parts.push(`first words after ${Math.round(firstText)} ms`);
   parts.push(`complete after ${Math.round(total)} ms`);
   if (r.usage && r.usage.input_tokens) parts.push(`${r.usage.input_tokens} in / ${r.usage.output_tokens} out tokens`);
@@ -116,7 +128,8 @@ function el(tag, cls, text) {
 
 function reset() {
   $("out").hidden = false;
-  for (const id of ["sources", "answer", "conflicts", "citations", "meta"]) $(id).replaceChildren();
+  for (const id of ["sources", "thinking", "answer", "conflicts", "citations", "meta"]) $(id).replaceChildren();
+  $("thinking").hidden = true;
   $("answer").className = "answer streaming";
 }
 

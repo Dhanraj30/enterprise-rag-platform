@@ -24,7 +24,8 @@ Conflicts (2026-12-05, note 08): content_date per version in every evidence head
 wins; corroboration = second retrieval pass on the cross-encoder's best answer sentence (dense ∧ keyword, new documents only,
 ≤ 3 reserved slots, CORROBORATION_ENABLED); model fills `conflicts`, server keeps one only if ≥ 2 docs + values differ
 (value_key). Golden conflicting rows carry expect_conflict. Judge grades faithfulness on FULL cited chunk text (not excerpts).
-Streaming (2026-12-05, note 09): POST /ask/stream = SSE evidence → delta… → final (same JSON as /ask) | error. Same
+Streaming (2026-12-05, note 09): POST /ask/stream = SSE evidence → thinking… (count only, ≤ 1/150 ms) → delta… → final
+(same JSON as /ask) | error. Reasoning text NEVER leaves the server (LLMProgress = counts). Same
 prepare_answer/finish_answer as /ask; AnswerTextStreamer extracts the "answer" string from streamed JSON and validates
 [n] markers inline (== strip_invalid_markers). Peek the provider's first event before returning 200 (429/503/502 stay
 real). Release the DB session before streaming. Disconnect → shielded upstream.aclose() + client_disconnected log with

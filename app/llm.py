@@ -17,7 +17,9 @@ All providers are async and raise LLMError on transport/HTTP failures so the ser
 Streaming (note 09): `stream()` is an async generator that yields
     LLMDelta("")            once, as soon as the provider accepted the request (HTTP 200) — lets the API "peek"
                             before committing to a 200 response, so 429/5xx still become proper HTTP errors
-    LLMDelta(text) …        pieces of the model's visible output, in order (reasoning tokens are not forwarded)
+    LLMProgress(pieces, chars) while the model reasons (hidden thinking): cumulative counts only — the reasoning
+                            text itself is never passed on (it is unvalidated and may restate evidence verbatim)
+    LLMDelta(text) …        pieces of the model's visible output, in order
     LLMResult               last: the full text, token usage, truncation flag — exactly what complete() returns
 """
 
@@ -96,13 +98,24 @@ class LLMDelta:
     text: str
 
 
+@dataclass
+class LLMProgress:
+    """The model is reasoning before it answers. Cumulative counts so far, never the reasoning text (note 09)."""
+
+    pieces: int
+    chars: int
+
+
+StreamEvent = LLMDelta | LLMProgress | LLMResult  # what LLMProvider.stream() yields
+
+
 class LLMProvider(Protocol):
     name: str
     model: str
 
     async def complete(self, system: str, user: str, *, max_tokens: int) -> LLMResult: ...
 
-    def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[LLMDelta | LLMResult, None]: ...
+    def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[StreamEvent, None]: ...
 
 
 # --- Anthropic (official SDK) ---------------------------------------------------------------------
@@ -142,13 +155,18 @@ class AnthropicProvider:
             "messages": [{"role": "user", "content": user}],
         }
 
-    async def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[LLMDelta | LLMResult, None]:
+    async def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[StreamEvent, None]:
         t = time.perf_counter()
         try:
             async with self._client.messages.stream(**self._params(system, user, max_tokens)) as stream:
                 yield LLMDelta("")  # request accepted
-                async for text in stream.text_stream:  # visible text only; thinking blocks are not forwarded
-                    yield LLMDelta(text)
+                pieces = chars = 0
+                async for event in stream:
+                    if event.type == "text":
+                        yield LLMDelta(event.text)
+                    elif event.type == "thinking":  # only when the model thinks and the API returns thinking text
+                        pieces, chars = pieces + 1, chars + len(event.thinking)
+                        yield LLMProgress(pieces, chars)
                 response = await stream.get_final_message()
         except self._anthropic.RateLimitError as e:
             retry_after = parse_retry_after(dict(e.response.headers) if e.response is not None else None, "")
@@ -238,11 +256,11 @@ class OpenAICompatProvider:
             truncated=choice.get("finish_reason") == "length",
         )
 
-    async def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[LLMDelta | LLMResult, None]:
-        """Server-sent events from /chat/completions with stream=true. Only `delta.content` is forwarded: reasoning
-        models (gpt-oss on Groq) also stream `delta.reasoning`, which is thinking, not answer. Usage arrives in the
-        last chunk (`stream_options.include_usage`; Groq also mirrors it under `x_groq`), Gemini repeats it in
-        every chunk — we keep the last one seen."""
+    async def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[StreamEvent, None]:
+        """Server-sent events from /chat/completions with stream=true. `delta.content` is the answer; reasoning
+        models (gpt-oss on Groq) also stream `delta.reasoning`, which is thinking: only counted (LLMProgress).
+        Usage arrives in the last chunk (`stream_options.include_usage`; Groq also mirrors it under `x_groq`),
+        Gemini repeats it in every chunk — we keep the last one seen."""
         t = time.perf_counter()
         body = self._body(system, user, max_tokens) | {"stream": True, "stream_options": {"include_usage": True}}
         attempt = 0
@@ -261,6 +279,7 @@ class OpenAICompatProvider:
                         usage: dict = {}
                         model = self.model
                         finish: str | None = None
+                        r_pieces = r_chars = 0
                         async for line in resp.aiter_lines():
                             if not line.startswith("data:"):
                                 continue  # blank separators, ": keep-alive" comments
@@ -277,7 +296,13 @@ class OpenAICompatProvider:
                             model = chunk.get("model") or model
                             for choice in chunk.get("choices") or []:
                                 finish = choice.get("finish_reason") or finish
-                                piece = (choice.get("delta") or {}).get("content")
+                                delta = choice.get("delta") or {}
+                                # `reasoning` (Groq, Ollama) / `reasoning_content` (vLLM): count it, never forward it
+                                thought = delta.get("reasoning") or delta.get("reasoning_content")
+                                if thought:
+                                    r_pieces, r_chars = r_pieces + 1, r_chars + len(thought)
+                                    yield LLMProgress(r_pieces, r_chars)
+                                piece = delta.get("content")
                                 if piece:
                                     parts.append(piece)
                                     yield LLMDelta(piece)
@@ -335,10 +360,13 @@ class FakeLLMProvider:
         )
 
     fail_mid_stream: bool = False  # tests: raise LLMError after the first piece of output
+    reasoning: str = ""  # tests: "think" this text (as LLMProgress counts) before answering
 
-    async def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[LLMDelta | LLMResult, None]:
+    async def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[StreamEvent, None]:
         result = await self.complete(system, user, max_tokens=max_tokens)
         yield LLMDelta("")
+        for i in range(0, len(self.reasoning), 5):
+            yield LLMProgress(i // 5 + 1, min(i + 5, len(self.reasoning)))
         for i in range(0, len(result.text), 7):  # small uneven pieces, like a real tokenizer stream
             if self.fail_mid_stream and i > 0:
                 raise LLMError("fake provider dropped the stream")

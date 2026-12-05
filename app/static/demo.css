@@ -16,6 +16,10 @@ button:disabled { opacity: .5; cursor: default; }
 #status { color: var(--muted); font-size: 14px; }
 #out { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 16px; }
 #sources { font-size: 13px; }
+.thinking { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+.thinking::before { content: "●"; color: var(--accent); margin-right: 8px; animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .thinking::before { animation: none; } }
 .answer { white-space: pre-wrap; font-size: 17px; min-height: 1.6em; }
 .answer.streaming::after { content: "▍"; color: var(--accent); }
 .answer.abstained { color: var(--muted); font-style: italic; }

@@ -5,6 +5,8 @@
             (note 09):
 
     event: evidence  {"evidence": [{n, document_title, section_path, page_number, content_date, origin}], ...}
+    event: thinking  {"tokens": 120}        (0..n times, ≤ every 150 ms, before the first delta: the model is
+                                             reasoning; an estimated token count, never the reasoning text)
     event: delta     {"text": "…"}          (0..n times; concatenated, they are the provisional answer)
     event: final     {…same JSON as /ask…}  (authoritative: validated answer, citations, conflicts, usage)
     event: error     {"status": 502|503, "detail": "…"}   (instead of `final` if the model fails mid-stream)
@@ -42,7 +44,16 @@ from app.generation.service import (
     prepare_answer,
 )
 from app.generation.streaming import AnswerTextStreamer, sse
-from app.llm import LLMDelta, LLMError, LLMNotConfigured, LLMProvider, LLMRateLimited, LLMResult, get_llm_provider
+from app.llm import (
+    LLMDelta,
+    LLMError,
+    LLMNotConfigured,
+    LLMProgress,
+    LLMProvider,
+    LLMRateLimited,
+    LLMResult,
+    get_llm_provider,
+)
 from app.ratelimit import AskLimitedTenant
 from app.schemas import (
     AskRequest,
@@ -192,6 +203,7 @@ async def ask(tenant: AskLimitedTenant, session: DbSession, body: AskRequest) ->
 # --- POST /ask/stream -----------------------------------------------------------------------------------------
 
 _SSE_HEADERS = {"X-Accel-Buffering": "no"}  # nginx and similar proxies: do not buffer the event stream
+THINKING_EVERY_S = 0.15  # Groq streams ~300 reasoning pieces in under a second; the UI needs a few updates, not 300
 
 
 def _replay(response: AskResponse) -> StreamingResponse:
@@ -245,6 +257,9 @@ async def ask_stream(tenant: AskLimitedTenant, session: DbSession, body: AskRequ
         raw: list[str] = []  # everything the model wrote, for abandon_answer's token estimate
         first_text_ms: float | None = None
         result: LLMResult | None = None
+        progress: LLMProgress | None = None
+        last_thinking: float | None = None
+        sent_tokens: int | None = None  # last count sent in a `thinking` event
         ended = False  # the outcome is recorded: finish_answer ran, or an `error` event was sent
         try:
             yield sse(
@@ -269,12 +284,20 @@ async def ask_stream(tenant: AskLimitedTenant, session: DbSession, body: AskRequ
                     if isinstance(ev, LLMResult):
                         result = ev
                         continue
+                    if isinstance(ev, LLMProgress):  # hidden reasoning: show that work is happening, not what
+                        progress, now = ev, time.perf_counter()
+                        if first_text_ms is None and (last_thinking is None or now - last_thinking >= THINKING_EVERY_S):
+                            last_thinking, sent_tokens = now, ev.chars // 4
+                            yield sse("thinking", {"tokens": sent_tokens})
+                        continue
                     assert isinstance(ev, LLMDelta)
                     raw.append(ev.text)
                     text = streamer.feed(ev.text)
                     if text:
                         if first_text_ms is None:
                             first_text_ms = (time.perf_counter() - prep.t0) * 1000
+                            if progress and progress.chars // 4 != sent_tokens:  # throttling hid the final count
+                                yield sse("thinking", {"tokens": progress.chars // 4})
                         yield sse("delta", {"text": text})
             except LLMError as e:
                 err = _http_error(e)
@@ -321,6 +344,7 @@ async def ask_stream(tenant: AskLimitedTenant, session: DbSession, body: AskRequ
                             model=llm.model,
                             partial_text="".join(raw),
                             llm_ms=(time.perf_counter() - t_llm) * 1000,
+                            reasoning_chars=progress.chars if progress else 0,
                         )
 
     return StreamingResponse(events(), media_type="text/event-stream", headers=_SSE_HEADERS)

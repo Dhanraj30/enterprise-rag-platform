@@ -415,13 +415,15 @@ async def abandon_answer(
     model: str,
     partial_text: str,
     llm_ms: float,
+    reasoning_chars: int = 0,
 ) -> None:
     """The client went away mid-stream (note 09). The provider already generated — and bills — part of the answer,
     so the tokens still count against the tenant's budget and the question is still logged. Usage only arrives in
-    the stream's last chunk, so the counts here are estimates (≈ 4 characters per token)."""
+    the stream's last chunk, so the counts here are estimates (≈ 4 characters per token). Hidden reasoning is billed
+    as output too, so its characters count."""
     s = get_settings()
     input_tokens = (len(SYSTEM_PROMPT) + len(prep.user_prompt)) // 4
-    output_tokens = len(partial_text) // 4
+    output_tokens = (len(partial_text) + reasoning_chars) // 4
     await cache.add_tokens(tenant.tenant_id, input_tokens + output_tokens)
     result = AnswerResult(
         question=prep.question,
