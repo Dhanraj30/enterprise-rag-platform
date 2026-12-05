@@ -55,11 +55,30 @@ curl -s localhost:8000/search -H "X-API-Key: $ACME_KEY" -H 'content-type: applic
 # grounded answer with citations (needs LLM_PROVIDER + its key in .env; see .env.example)
 curl -s localhost:8000/ask -H "X-API-Key: $ACME_KEY" -H 'content-type: application/json' \
   -d '{"question":"how many days of annual leave do I get?"}' | jq '{answer, abstained, citations: [.citations[].document_title], usage, latency_ms}'
+
+# the same answer, streamed as Server-Sent Events while the model writes it (-N: don't buffer)
+curl -sN localhost:8000/ask/stream -H "X-API-Key: $ACME_KEY" -H 'content-type: application/json' \
+  -d '{"question":"how many days of annual leave do I get?","include_trace":false}'
+
+open http://localhost:8000/demo                 # browser client for /ask/stream (paste an API key)
 ```
 
 `/ask` returns the answer, validated citations (chunk → document/section/page/excerpt), any `dropped_citations` the
 model invented, the context trace (which chunks were included/excluded and why), token usage, cost and latency.
 Answers with no valid citation become abstentions by design.
+
+`/ask/stream` runs the same pipeline and validation, and sends events: `evidence` (which passages the model is
+reading) → `delta` (answer text as it is written) → `final` (exactly the `/ask` JSON) or `error`. The model writes
+JSON; the server extracts only the answer string and checks every `[n]` marker against the evidence *while
+streaming*, so a client never sees JSON syntax or a citation the server would reject. Rate-limit, budget and provider
+errors that happen before the first byte keep real status codes (429 / 503 / 502). If the client disconnects, the
+provider stream is closed, so the model stops generating, and the spent tokens still count against the budget.
+
+Measured live on Groq `gpt-oss-120b` (8 golden questions, client-side p50, `scripts/measure_streaming.py`): the sources
+being read are shown at **522 ms**, the first answer text at **1,024 ms**, the validated `final` at 1,154 ms, whereas
+`/ask` shows nothing until 1,124 ms. On a long answer: first text 1,799 ms vs 2,450 ms. Streamed text matched the
+validated answer 8/8. Groq writes an answer in ~150 ms; most of the wait before the first word is the model's hidden
+reasoning (~590 ms), which is not shown to users.
 
 ## Corpus
 

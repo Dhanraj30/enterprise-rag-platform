@@ -7,7 +7,7 @@ from fastapi import FastAPI
 
 from app import cache, db, observability
 from app.config import get_settings
-from app.routers import admin, ask, documents, health, search
+from app.routers import admin, ask, demo, documents, health, search
 
 
 @asynccontextmanager
@@ -34,3 +34,4 @@ app.include_router(documents.router)
 app.include_router(search.router)
 app.include_router(ask.router)
 app.include_router(admin.router)
+app.include_router(demo.router)

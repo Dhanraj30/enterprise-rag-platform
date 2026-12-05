@@ -1,0 +1,301 @@
+{
+  "summary": {
+    "n": 8,
+    "n_failed": 0,
+    "ask_total": {
+      "p50": 1123.9,
+      "p95": 2146.4
+    },
+    "stream_headers": {
+      "p50": 521.3,
+      "p95": 621.1
+    },
+    "stream_evidence": {
+      "p50": 521.9,
+      "p95": 621.8
+    },
+    "stream_first_text": {
+      "p50": 1024.3,
+      "p95": 1844.4
+    },
+    "stream_final": {
+      "p50": 1153.7,
+      "p95": 2132.4
+    },
+    "deltas_p50": 19,
+    "streamed_text_equals_final": 8,
+    "disconnect_check": {
+      "client": {
+        "deltas": 1,
+        "status": 200,
+        "headers": 665.7,
+        "evidence": 665.9,
+        "first_text": 1457.0
+      },
+      "logged": {
+        "abstain_reason": null,
+        "input_tokens": 1664,
+        "output_tokens": 359,
+        "total_ms": 1449.6387919998597
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g002",
+      "type": "temporal",
+      "ask": {
+        "status": 200,
+        "total": 1197.9,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 66.1,
+          "llm": 1116.4,
+          "total": 1185.8
+        }
+      },
+      "stream": {
+        "deltas": 14,
+        "status": 200,
+        "headers": 540.9,
+        "evidence": 541.2,
+        "first_text": 1352.8,
+        "final": 1612.5,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 89.0,
+          "llm": 1498.6,
+          "total": 1591.4,
+          "first_text": 1340.6
+        },
+        "streamed_equals_final": true
+      }
+    },
+    {
+      "id": "g003",
+      "type": "direct",
+      "stream": {
+        "deltas": 1,
+        "status": 200,
+        "headers": 495.5,
+        "evidence": 496.1,
+        "first_text": 928.0,
+        "final": 938.7,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 129.0,
+          "llm": 787.6,
+          "total": 919.9,
+          "first_text": 916.1
+        },
+        "streamed_equals_final": true
+      },
+      "ask": {
+        "status": 200,
+        "total": 1042.8,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 121.6,
+          "llm": 899.6,
+          "total": 1025.3
+        }
+      }
+    },
+    {
+      "id": "g006",
+      "type": "direct",
+      "ask": {
+        "status": 200,
+        "total": 1123.9,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 75.9,
+          "llm": 1026.6,
+          "total": 1105.7
+        }
+      },
+      "stream": {
+        "deltas": 36,
+        "status": 200,
+        "headers": 521.3,
+        "evidence": 521.9,
+        "first_text": 1001.4,
+        "final": 1225.3,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 74.7,
+          "llm": 1128.5,
+          "total": 1206.1,
+          "first_text": 990.4
+        },
+        "streamed_equals_final": true
+      }
+    },
+    {
+      "id": "g007",
+      "type": "direct",
+      "stream": {
+        "deltas": 28,
+        "status": 200,
+        "headers": 553.1,
+        "evidence": 553.3,
+        "first_text": 988.6,
+        "final": 1142.5,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 90.3,
+          "llm": 1035.1,
+          "total": 1128.1,
+          "first_text": 979.7
+        },
+        "streamed_equals_final": true
+      },
+      "ask": {
+        "status": 200,
+        "total": 1098.3,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 96.4,
+          "llm": 979.0,
+          "total": 1078.0
+        }
+      }
+    },
+    {
+      "id": "g008",
+      "type": "temporal",
+      "ask": {
+        "status": 200,
+        "total": 1071.3,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 95.1,
+          "llm": 955.1,
+          "total": 1053.6
+        }
+      },
+      "stream": {
+        "deltas": 21,
+        "status": 200,
+        "headers": 436.1,
+        "evidence": 436.5,
+        "first_text": 1024.3,
+        "final": 1153.7,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 100.2,
+          "llm": 1027.2,
+          "total": 1132.0,
+          "first_text": 1010.3
+        },
+        "streamed_equals_final": true
+      }
+    },
+    {
+      "id": "g009",
+      "type": "direct",
+      "stream": {
+        "deltas": 19,
+        "status": 200,
+        "headers": 332.2,
+        "evidence": 332.8,
+        "first_text": 792.5,
+        "final": 912.2,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 95.1,
+          "llm": 792.3,
+          "total": 890.7,
+          "first_text": 779.6
+        },
+        "streamed_equals_final": true
+      },
+      "ask": {
+        "status": 200,
+        "total": 1044.3,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 89.4,
+          "llm": 933.2,
+          "total": 1025.5
+        }
+      }
+    },
+    {
+      "id": "g012",
+      "type": "multi_hop",
+      "ask": {
+        "status": 200,
+        "total": 1572.6,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 102.1,
+          "llm": 1446.8,
+          "total": 1551.6
+        }
+      },
+      "stream": {
+        "deltas": 1,
+        "status": 200,
+        "headers": 343.4,
+        "evidence": 344.0,
+        "first_text": 1106.5,
+        "final": 1121.7,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 101.9,
+          "llm": 987.1,
+          "total": 1093.2,
+          "first_text": 1090.1
+        },
+        "streamed_equals_final": true
+      }
+    },
+    {
+      "id": "g013",
+      "type": "temporal",
+      "stream": {
+        "deltas": 14,
+        "status": 200,
+        "headers": 621.1,
+        "evidence": 621.8,
+        "first_text": 1844.4,
+        "final": 2132.4,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 114.6,
+          "llm": 1993.1,
+          "total": 2111.4,
+          "first_text": 1832.6
+        },
+        "streamed_equals_final": true
+      },
+      "ask": {
+        "status": 200,
+        "total": 2146.4,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 115.2,
+          "llm": 2013.1,
+          "total": 2130.3
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+:root { color-scheme: light dark; --fg: #1b1f24; --muted: #5b6470; --line: #d8dde3; --accent: #2457c5; --warn: #9a5b00; --bg: #fff; }
+@media (prefers-color-scheme: dark) { :root { --fg: #e6e9ed; --muted: #9aa4b1; --line: #343a42; --accent: #7aa2ff; --warn: #f0b45a; --bg: #15181c; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { margin: 0; font-size: 26px; }
+.sub, .muted { color: var(--muted); }
+.sub { margin: 4px 0 24px; }
+label { display: block; margin-bottom: 12px; font-weight: 600; font-size: 14px; }
+input, textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; font-weight: 400;
+  color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; }
+.row { display: flex; gap: 8px; align-items: center; }
+button { padding: 8px 16px; font: inherit; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+button[type=submit] { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+#status { color: var(--muted); font-size: 14px; }
+#out { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 16px; }
+#sources { font-size: 13px; }
+.answer { white-space: pre-wrap; font-size: 17px; min-height: 1.6em; }
+.answer.streaming::after { content: "▍"; color: var(--accent); }
+.answer.abstained { color: var(--muted); font-style: italic; }
+.conflict { border-left: 3px solid var(--warn); padding: 4px 12px; margin: 12px 0; font-size: 15px; }
+.conflict strong { color: var(--warn); }
+#citations { font-size: 14px; padding-left: 0; list-style: none; }
+#citations li { margin: 6px 0; }
+#citations .excerpt { display: block; color: var(--muted); font-size: 13px; }
+#meta { font-size: 13px; }

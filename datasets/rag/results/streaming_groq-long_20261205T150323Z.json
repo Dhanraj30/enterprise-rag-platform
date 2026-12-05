@@ -1,0 +1,78 @@
+{
+  "summary": {
+    "n": 1,
+    "n_failed": 0,
+    "ask_total": {
+      "p50": 2449.9,
+      "p95": 2449.9
+    },
+    "stream_headers": {
+      "p50": 355.8,
+      "p95": 355.8
+    },
+    "stream_evidence": {
+      "p50": 356.2,
+      "p95": 356.2
+    },
+    "stream_first_text": {
+      "p50": 1798.9,
+      "p95": 1798.9
+    },
+    "stream_final": {
+      "p50": 2261.3,
+      "p95": 2261.3
+    },
+    "deltas_p50": 78,
+    "streamed_text_equals_final": 1,
+    "disconnect_check": {
+      "client": {
+        "deltas": 0,
+        "status": 200,
+        "headers": 526.2,
+        "evidence": 526.6
+      },
+      "logged": {
+        "abstain_reason": "client_disconnected",
+        "input_tokens": 1725,
+        "output_tokens": 0,
+        "total_ms": 517.4787910000305
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g001",
+      "type": "conflicting",
+      "ask": {
+        "status": 200,
+        "total": 2449.9,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 80.5,
+          "llm": 2343.9,
+          "total": 2429.2
+        },
+        "output_tokens": 959
+      },
+      "stream": {
+        "deltas": 78,
+        "status": 200,
+        "headers": 355.8,
+        "evidence": 356.2,
+        "first_text": 1798.9,
+        "final": 2261.3,
+        "cached": false,
+        "abstained": false,
+        "server": {
+          "retrieval": 99.3,
+          "llm": 2134.5,
+          "total": 2239.0,
+          "first_text": 1784.7
+        },
+        "output_tokens": 859,
+        "streamed_equals_final": true
+      }
+    }
+  ]
+}

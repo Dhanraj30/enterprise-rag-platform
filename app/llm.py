@@ -13,11 +13,20 @@ Providers:
                          can be scripted (`queue`) so tests can exercise invalid citations, bad JSON, etc.
 
 All providers are async and raise LLMError on transport/HTTP failures so the service layer can map them to 502.
+
+Streaming (note 09): `stream()` is an async generator that yields
+    LLMDelta("")            once, as soon as the provider accepted the request (HTTP 200) — lets the API "peek"
+                            before committing to a 200 response, so 429/5xx still become proper HTTP errors
+    LLMDelta(text) …        pieces of the model's visible output, in order (reasoning tokens are not forwarded)
+    LLMResult               last: the full text, token usage, truncation flag — exactly what complete() returns
 """
 
+import asyncio
+import json
+import logging
 import re
 import time
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Protocol
@@ -25,6 +34,8 @@ from typing import Protocol
 import httpx
 
 from app.config import Settings, get_settings
+
+log = logging.getLogger(__name__)
 
 _WORD = re.compile(r"[a-z0-9]+")
 _EVIDENCE = re.compile(r"^\[(\d+)\]\s+(.*?)\n(.*?)(?=\n\[\d+\]\s|\Z)", re.S | re.M)
@@ -78,11 +89,20 @@ class LLMResult:
     truncated: bool = False
 
 
+@dataclass
+class LLMDelta:
+    """A piece of streamed model output. The first one is always empty: 'the provider accepted the request'."""
+
+    text: str
+
+
 class LLMProvider(Protocol):
     name: str
     model: str
 
     async def complete(self, system: str, user: str, *, max_tokens: int) -> LLMResult: ...
+
+    def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[LLMDelta | LLMResult, None]: ...
 
 
 # --- Anthropic (official SDK) ---------------------------------------------------------------------
@@ -101,14 +121,7 @@ class AnthropicProvider:
     async def complete(self, system: str, user: str, *, max_tokens: int) -> LLMResult:
         t = time.perf_counter()
         try:
-            response = await self._client.messages.create(
-                model=self.model,
-                max_tokens=max_tokens,
-                # Stable system prompt first → cacheable prefix; the per-request evidence goes in the user turn.
-                system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-                output_config={"effort": "low"},
-                messages=[{"role": "user", "content": user}],
-            )
+            response = await self._client.messages.create(**self._params(system, user, max_tokens))
         except self._anthropic.RateLimitError as e:  # the SDK already retried (max_retries=2) with backoff
             retry_after = parse_retry_after(dict(e.response.headers) if e.response is not None else None, "")
             raise LLMRateLimited(f"anthropic rate limited: {e.message}", retry_after=retry_after) from e
@@ -117,6 +130,36 @@ class AnthropicProvider:
         except self._anthropic.APIConnectionError as e:
             raise LLMError(f"anthropic connection error: {e}") from e
 
+        return self._result(response, t)
+
+    def _params(self, system: str, user: str, max_tokens: int) -> dict:
+        return {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            # Stable system prompt first → cacheable prefix; the per-request evidence goes in the user turn.
+            "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+            "output_config": {"effort": "low"},
+            "messages": [{"role": "user", "content": user}],
+        }
+
+    async def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[LLMDelta | LLMResult, None]:
+        t = time.perf_counter()
+        try:
+            async with self._client.messages.stream(**self._params(system, user, max_tokens)) as stream:
+                yield LLMDelta("")  # request accepted
+                async for text in stream.text_stream:  # visible text only; thinking blocks are not forwarded
+                    yield LLMDelta(text)
+                response = await stream.get_final_message()
+        except self._anthropic.RateLimitError as e:
+            retry_after = parse_retry_after(dict(e.response.headers) if e.response is not None else None, "")
+            raise LLMRateLimited(f"anthropic rate limited: {e.message}", retry_after=retry_after) from e
+        except self._anthropic.APIStatusError as e:
+            raise LLMError(f"anthropic error {e.status_code}: {e.message}") from e
+        except self._anthropic.APIConnectionError as e:
+            raise LLMError(f"anthropic connection error: {e}") from e
+        yield self._result(response, t)
+
+    def _result(self, response, t: float) -> LLMResult:  # noqa: ANN001 — anthropic.types.Message
         if response.stop_reason == "refusal":
             raise LLMError("anthropic refused the request")
         text = "".join(b.text for b in response.content if b.type == "text")
@@ -147,16 +190,24 @@ class OpenAICompatProvider:
     MAX_429_RETRIES = 2
     MAX_WAIT_SECONDS = 30.0
 
-    async def complete(self, system: str, user: str, *, max_tokens: int) -> LLMResult:
-        import asyncio
-
-        t = time.perf_counter()
-        body = {
+    def _body(self, system: str, user: str, max_tokens: int) -> dict:
+        return {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "max_tokens": max_tokens,
             "temperature": 0,
         }
+
+    async def _backoff_or_raise(self, attempt: int, headers: dict, body_text: str) -> None:
+        wait = parse_retry_after(headers, body_text)
+        if attempt >= self.MAX_429_RETRIES or wait > self.MAX_WAIT_SECONDS:
+            raise LLMRateLimited(f"{self.name} rate limited: {body_text[:200]}", retry_after=wait)
+        log.warning("%s rate limited (429); retry %d in %.1fs", self.name, attempt + 1, wait)
+        await asyncio.sleep(wait)
+
+    async def complete(self, system: str, user: str, *, max_tokens: int) -> LLMResult:
+        t = time.perf_counter()
+        body = self._body(system, user, max_tokens)
         attempt = 0
         while True:
             try:
@@ -164,11 +215,8 @@ class OpenAICompatProvider:
             except httpx.HTTPError as e:
                 raise LLMError(f"{self.name} connection error: {e}") from e
             if resp.status_code == 429:
-                wait = parse_retry_after(dict(resp.headers), resp.text)
-                if attempt >= self.MAX_429_RETRIES or wait > self.MAX_WAIT_SECONDS:
-                    raise LLMRateLimited(f"{self.name} rate limited: {resp.text[:200]}", retry_after=wait)
+                await self._backoff_or_raise(attempt, dict(resp.headers), resp.text)
                 attempt += 1
-                await asyncio.sleep(wait)
                 continue
             if resp.status_code >= 400:
                 raise LLMError(f"{self.name} error {resp.status_code}: {resp.text[:300]}")
@@ -189,6 +237,65 @@ class OpenAICompatProvider:
             latency_ms=(time.perf_counter() - t) * 1000,
             truncated=choice.get("finish_reason") == "length",
         )
+
+    async def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[LLMDelta | LLMResult, None]:
+        """Server-sent events from /chat/completions with stream=true. Only `delta.content` is forwarded: reasoning
+        models (gpt-oss on Groq) also stream `delta.reasoning`, which is thinking, not answer. Usage arrives in the
+        last chunk (`stream_options.include_usage`; Groq also mirrors it under `x_groq`), Gemini repeats it in
+        every chunk — we keep the last one seen."""
+        t = time.perf_counter()
+        body = self._body(system, user, max_tokens) | {"stream": True, "stream_options": {"include_usage": True}}
+        attempt = 0
+        while True:
+            rate_limited: tuple[dict, str] | None = None
+            try:
+                async with self._client.stream("POST", "/chat/completions", json=body) as resp:
+                    if resp.status_code == 429:  # back off AFTER leaving this block: don't hold the connection
+                        rate_limited = (dict(resp.headers), (await resp.aread()).decode(errors="replace"))
+                    elif resp.status_code >= 400:
+                        text = (await resp.aread()).decode(errors="replace")
+                        raise LLMError(f"{self.name} error {resp.status_code}: {text[:300]}")
+                    else:
+                        yield LLMDelta("")  # accepted: the caller may now commit to a 200 response
+                        parts: list[str] = []
+                        usage: dict = {}
+                        model = self.model
+                        finish: str | None = None
+                        async for line in resp.aiter_lines():
+                            if not line.startswith("data:"):
+                                continue  # blank separators, ": keep-alive" comments
+                            payload = line[5:].strip()
+                            if payload == "[DONE]":
+                                break
+                            try:
+                                chunk = json.loads(payload)
+                            except json.JSONDecodeError as e:
+                                raise LLMError(f"{self.name} sent a malformed stream chunk: {payload[:120]}") from e
+                            if chunk.get("error"):
+                                raise LLMError(f"{self.name} stream error: {str(chunk['error'])[:300]}")
+                            usage = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage") or usage
+                            model = chunk.get("model") or model
+                            for choice in chunk.get("choices") or []:
+                                finish = choice.get("finish_reason") or finish
+                                piece = (choice.get("delta") or {}).get("content")
+                                if piece:
+                                    parts.append(piece)
+                                    yield LLMDelta(piece)
+                        yield LLMResult(
+                            text="".join(parts),
+                            model=model,
+                            provider=self.name,
+                            input_tokens=int(usage.get("prompt_tokens") or 0),
+                            output_tokens=int(usage.get("completion_tokens") or 0),
+                            latency_ms=(time.perf_counter() - t) * 1000,
+                            truncated=finish == "length",
+                        )
+                        return
+            except httpx.HTTPError as e:
+                raise LLMError(f"{self.name} connection error: {e}") from e
+            assert rate_limited is not None
+            await self._backoff_or_raise(attempt, *rate_limited)
+            attempt += 1
 
 
 # --- Fake (tests, offline dev) ---------------------------------------------------------------------
@@ -226,6 +333,17 @@ class FakeLLMProvider:
             output_tokens=len(text) // 4,
             latency_ms=0.1,
         )
+
+    fail_mid_stream: bool = False  # tests: raise LLMError after the first piece of output
+
+    async def stream(self, system: str, user: str, *, max_tokens: int) -> AsyncGenerator[LLMDelta | LLMResult, None]:
+        result = await self.complete(system, user, max_tokens=max_tokens)
+        yield LLMDelta("")
+        for i in range(0, len(result.text), 7):  # small uneven pieces, like a real tokenizer stream
+            if self.fail_mid_stream and i > 0:
+                raise LLMError("fake provider dropped the stream")
+            yield LLMDelta(result.text[i : i + 7])
+        yield result
 
     def _answer(self, user: str) -> str:
         user = user.split("\nEVIDENCE>>>")[0]  # only the evidence block, not the prompt's closing instruction

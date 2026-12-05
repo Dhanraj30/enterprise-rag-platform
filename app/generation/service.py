@@ -34,7 +34,7 @@ from app.config import get_settings
 from app.embeddings import get_embedding_provider
 from app.generation.context import ContextTrace, assemble, render_evidence
 from app.generation.prompts import SYSTEM_PROMPT, build_user_prompt
-from app.llm import LLMError, LLMProvider, estimate_cost_usd
+from app.llm import LLMError, LLMProvider, LLMResult, estimate_cost_usd
 from app.models import QueryLog
 from app.rerank import get_reranker
 from app.retrieval.corroborate import Corroboration, corroborate
@@ -224,15 +224,32 @@ def validate_conflicts(raw: object, trace: ContextTrace) -> tuple[list[Conflict]
     return kept, dropped
 
 
-async def answer_question(
+@dataclass
+class PreparedAnswer:
+    """Everything up to the LLM call: retrieval, corroboration, context, prompt. Shared by /ask and /ask/stream."""
+
+    question: str
+    mode: str
+    trace: ContextTrace
+    user_prompt: str
+    retrieval_ms: float
+    hits_considered: int
+    best_score: float | None
+    timings: dict[str, float]
+    corroboration: Corroboration | None
+    t0: float  # perf_counter at the start, for total_ms
+
+
+async def prepare_answer(
     session: AsyncSession,
     tenant: TenantContext,
     question: str,
     *,
-    llm: LLMProvider,
     mode: Mode = "hybrid",
     top_k: int = 8,
-) -> AnswerResult:
+) -> PreparedAnswer | AnswerResult:
+    """Retrieve and build the prompt. Returns a finished AnswerResult (already logged) when the weak-evidence gate
+    abstains without calling the LLM; otherwise a PreparedAnswer ready for complete() or stream()."""
     s = get_settings()
     t0 = time.perf_counter()
 
@@ -249,10 +266,6 @@ async def answer_question(
     )
     retrieval_ms = res.latency_ms
     best = res.hits[0].score if res.hits else None
-
-    def finish(result: AnswerResult) -> AnswerResult:
-        result.total_ms = (time.perf_counter() - t0) * 1000
-        return result
 
     # 2. weak-evidence gate (no LLM call)
     if not res.hits or (best is not None and best < s.abstain_min_score):
@@ -273,12 +286,12 @@ async def answer_question(
             cost_usd=0.0,
             retrieval_ms=retrieval_ms,
             llm_ms=0.0,
-            total_ms=0.0,
+            total_ms=(time.perf_counter() - t0) * 1000,
             hits_considered=len(res.hits),
             best_score=best,
             timings=res.timings_ms,
         )
-        await log_query(session, tenant, finish(result), mode)
+        await log_query(session, tenant, result, mode)
         return result
 
     # 3. corroboration: a second pass for other sources that state the same fact (so disagreements are visible)
@@ -296,7 +309,7 @@ async def answer_question(
         res.timings_ms["corroboration"] = corr.ms
         retrieval_ms += corr.ms
 
-    # 4. context assembly
+    # 4. context assembly + prompt
     trace = assemble(
         res.hits,
         max_tokens=s.max_context_tokens,
@@ -305,17 +318,37 @@ async def answer_question(
         corroborating=corr.added if corr else None,
     )
     today = datetime.now(UTC).date().isoformat()
-    user_prompt = build_user_prompt(question, render_evidence(trace), today)
+    return PreparedAnswer(
+        question=question,
+        mode=mode,
+        trace=trace,
+        user_prompt=build_user_prompt(question, render_evidence(trace), today),
+        retrieval_ms=retrieval_ms,
+        hits_considered=len(res.hits),
+        best_score=best,
+        timings=res.timings_ms,
+        corroboration=corr,
+        t0=t0,
+    )
 
-    # 5. LLM
+
+async def check_budget(tenant: TenantContext) -> None:
+    """Raise BudgetExceeded before spending tokens. Soft by one request: concurrent requests can each pass."""
+    s = get_settings()
     if s.tenant_daily_token_budget > 0:
         used = await cache.tokens_used_today(tenant.tenant_id)
         if used >= s.tenant_daily_token_budget:
             raise BudgetExceeded(used, s.tenant_daily_token_budget)
-    llm_result = await llm.complete(SYSTEM_PROMPT, user_prompt, max_tokens=s.max_answer_tokens)  # may raise LLMError
-    await cache.add_tokens(tenant.tenant_id, llm_result.input_tokens + llm_result.output_tokens)
 
-    # 6. parse + validate
+
+async def finish_answer(
+    session: AsyncSession, tenant: TenantContext, prep: PreparedAnswer, llm_result: LLMResult
+) -> AnswerResult:
+    """Parse the model output, validate citations and conflicts, apply the abstention rules, count tokens, log."""
+    s = get_settings()
+    await cache.add_tokens(tenant.tenant_id, llm_result.input_tokens + llm_result.output_tokens)
+    trace = prep.trace
+
     parsed = parse_model_json(llm_result.text)
     raw_conflicts: object = []
     if parsed is None:
@@ -341,9 +374,11 @@ async def answer_question(
         answer_text = "I could not produce an answer supported by the available evidence."
     if abstain:
         citations, conflicts = [], []  # an abstention carries no citations and no conflicts
+    else:
+        answer_text = strip_invalid_markers(answer_text, {e.n for e in trace.included})
 
     result = AnswerResult(
-        question=question,
+        question=prep.question,
         answer=answer_text,
         abstained=abstain,
         abstain_reason=abstain_reason,
@@ -356,19 +391,85 @@ async def answer_question(
         input_tokens=llm_result.input_tokens,
         output_tokens=llm_result.output_tokens,
         cost_usd=estimate_cost_usd(s, llm_result.provider, llm_result.input_tokens, llm_result.output_tokens),
-        retrieval_ms=retrieval_ms,
+        retrieval_ms=prep.retrieval_ms,
         llm_ms=llm_result.latency_ms,
-        total_ms=0.0,
-        hits_considered=len(res.hits),
-        best_score=best,
+        total_ms=(time.perf_counter() - prep.t0) * 1000,
+        hits_considered=prep.hits_considered,
+        best_score=prep.best_score,
         raw_model_output=llm_result.text,
-        timings=res.timings_ms,
-        corroboration=corr,
+        timings=prep.timings,
+        corroboration=prep.corroboration,
         conflicts=conflicts,
         dropped_conflicts=dropped_conflicts,
     )
-    await log_query(session, tenant, finish(result), mode)
+    await log_query(session, tenant, result, prep.mode)
     return result
+
+
+async def abandon_answer(
+    session: AsyncSession,
+    tenant: TenantContext,
+    prep: PreparedAnswer,
+    *,
+    provider: str,
+    model: str,
+    partial_text: str,
+    llm_ms: float,
+) -> None:
+    """The client went away mid-stream (note 09). The provider already generated — and bills — part of the answer,
+    so the tokens still count against the tenant's budget and the question is still logged. Usage only arrives in
+    the stream's last chunk, so the counts here are estimates (≈ 4 characters per token)."""
+    s = get_settings()
+    input_tokens = (len(SYSTEM_PROMPT) + len(prep.user_prompt)) // 4
+    output_tokens = len(partial_text) // 4
+    await cache.add_tokens(tenant.tenant_id, input_tokens + output_tokens)
+    result = AnswerResult(
+        question=prep.question,
+        answer="",
+        abstained=True,  # nothing validated reached the user
+        abstain_reason="client_disconnected",
+        confidence="low",
+        citations=[],
+        dropped_citations=[],
+        context=prep.trace,
+        provider=provider,
+        model=model,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cost_usd=estimate_cost_usd(s, provider, input_tokens, output_tokens),
+        retrieval_ms=prep.retrieval_ms,
+        llm_ms=llm_ms,
+        total_ms=(time.perf_counter() - prep.t0) * 1000,
+        hits_considered=prep.hits_considered,
+        best_score=prep.best_score,
+        timings=prep.timings,
+        corroboration=prep.corroboration,
+    )
+    await log_query(session, tenant, result, prep.mode)
+
+
+def strip_invalid_markers(text: str, valid: set[int]) -> str:
+    """Remove [n] markers that point at no evidence, so the reader never sees a citation that leads nowhere.
+    They are still reported in `dropped_citations`. The streaming path applies the same rule token by token."""
+    return re.sub(r"\s*\[(\d+)\]", lambda m: m.group(0) if int(m.group(1)) in valid else "", text)
+
+
+async def answer_question(
+    session: AsyncSession,
+    tenant: TenantContext,
+    question: str,
+    *,
+    llm: LLMProvider,
+    mode: Mode = "hybrid",
+    top_k: int = 8,
+) -> AnswerResult:
+    """retrieve → gate → corroborate → assemble → LLM → validate → log (non-streaming)."""
+    prep = await prepare_answer(session, tenant, question, mode=mode, top_k=top_k)
+    if isinstance(prep, AnswerResult):
+        return prep  # gate abstention, already logged
+    await check_budget(tenant)
+    llm_result = await llm.complete(SYSTEM_PROMPT, prep.user_prompt, max_tokens=get_settings().max_answer_tokens)
+    return await finish_answer(session, tenant, prep, llm_result)
 
 
 async def log_query(session: AsyncSession, tenant: TenantContext, r: AnswerResult, mode: str) -> None:
@@ -437,6 +538,12 @@ async def _commit_log(session: AsyncSession) -> None:
 
 __all__ = [
     "AnswerResult",
+    "PreparedAnswer",
+    "abandon_answer",
+    "check_budget",
+    "finish_answer",
+    "prepare_answer",
+    "strip_invalid_markers",
     "Citation",
     "Conflict",
     "ConflictClaim",

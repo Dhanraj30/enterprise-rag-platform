@@ -10,7 +10,7 @@ Python 3.12, FastAPI, PostgreSQL + **pgvector** (vectors, HNSW) + Postgres full-
 `fake` providers for tests), local disk / S3 for files, minimal UI, structured logs + OpenTelemetry, Docker Compose,
 AWS (ECS or EC2 + RDS + S3), pytest (own `*_test` database, migrations applied, tables truncated per test).
 
-Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ (2026-12-05). Corpus 130 docs /
+Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ streaming ✅ (2026-12-05). Corpus 130 docs /
 3 tenants / 3 formats / 1,221 chunks (PDF headings from font size since 2026-12-05; re-index: scripts/reindex.py). Retrieval eval (61 q, k=5, after re-index): hybrid+exact recall 0.948 / MRR 0.808
 (default; dense 0.931, keyword 0.931); MiniLM reranker measured not worth it → RERANK_ENABLED=false. Golden set: datasets/rag/golden.jsonl (150 q, 6 types). Harness: scripts/eval_generation.py
 (JUDGE_PROVIDER must differ from LLM_PROVIDER). Budget: Groq free ≈ 60 questions/day → run eval in slices (--limit/--types).
@@ -24,6 +24,12 @@ Conflicts (2026-12-05, note 08): content_date per version in every evidence head
 wins; corroboration = second retrieval pass on the cross-encoder's best answer sentence (dense ∧ keyword, new documents only,
 ≤ 3 reserved slots, CORROBORATION_ENABLED); model fills `conflicts`, server keeps one only if ≥ 2 docs + values differ
 (value_key). Golden conflicting rows carry expect_conflict. Judge grades faithfulness on FULL cited chunk text (not excerpts).
+Streaming (2026-12-05, note 09): POST /ask/stream = SSE evidence → delta… → final (same JSON as /ask) | error. Same
+prepare_answer/finish_answer as /ask; AnswerTextStreamer extracts the "answer" string from streamed JSON and validates
+[n] markers inline (== strip_invalid_markers). Peek the provider's first event before returning 200 (429/503/502 stay
+real). Release the DB session before streaming. Disconnect → shielded upstream.aclose() + client_disconnected log with
+estimated tokens. GET /demo = fetch-based SSE client (textContent only, strict CSP). scripts/measure_streaming.py:
+Groq p50 evidence 522 ms, first text 1,024 ms, final 1,154 ms vs /ask 1,124 ms (8 q); hidden reasoning ≈ 590 ms dominates.
 
 LLM (M4): `LLMProvider` adapter — Anthropic SDK (claude-haiku-5-5, effort low, cached system prompt) · OpenAI-compatible client
 for Groq (dev default, free) / Gemini / Ollama · fake for tests. Strict JSON answer; citations validated server-side; uncited

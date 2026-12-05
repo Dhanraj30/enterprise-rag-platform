@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ContextIQ — ask your documents</title>
+  <link rel="stylesheet" href="/demo/demo.css">
+  <script src="/demo/demo.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>ContextIQ</h1>
+    <p class="sub">Answers from your company's documents, with sources. Streams as the model writes.</p>
+
+    <form id="ask">
+      <label>API key <input id="key" type="password" autocomplete="off" placeholder="ciq_…" required></label>
+      <label>Question <textarea id="q" rows="2" maxlength="2000" required>How many days of annual leave do employees get?</textarea></label>
+      <div class="row">
+        <button id="go" type="submit">Ask</button>
+        <button id="stop" type="button" disabled>Stop</button>
+        <span id="status" aria-live="polite"></span>
+      </div>
+    </form>
+
+    <section id="out" hidden>
+      <div id="sources" class="muted"></div>
+      <p id="answer" class="answer"></p>
+      <div id="conflicts"></div>
+      <ol id="citations"></ol>
+      <p id="meta" class="muted"></p>
+    </section>
+  </main>
+</body>
+</html>
