@@ -34,10 +34,10 @@ uv run ruff check . && uv run ruff format .
 | 1 | Skeleton: FastAPI + pgvector in Compose, health check, tests, CI | ✅ |
 | 2 | Ingestion: upload → parse → chunk → embed → store, background worker (Postgres queue, retries), tenant isolation | ✅ |
 | 3 | Retrieval: dense, keyword, hybrid (RRF), reranking, measured comparison | ✅ |
-| 4 | Generation: provider adapter (Groq / Gemini / Ollama / Claude), context budget + trace, server-validated citations, abstention | ✅ (live numbers pending an API key) |
-| 5 | Evaluation: golden set, recall@k, faithfulness, latency, cost | ⏳ |
-| 6 | Agentic query planning | ⏳ |
-| 7 | Guardrails & ops: prompt-injection defences, rate limits, tracing | ⏳ |
+| 4 | Generation: provider adapter (Groq / Gemini / Ollama / Claude), context budget + trace, server-validated citations, abstention | ✅ |
+| 5 | Evaluation: golden set, recall@k, faithfulness, latency, cost | 🟡 harness done; 40/150 + 15 conflict questions measured |
+| 6 | Answer quality: conflicting sources ✅, recency signals, query planner for multi-hop | 🟡 |
+| 7 | Guardrails & ops: Redis cache + shared rate limits + token budgets ✅; prompt-injection tests, row-level security, tracing | 🟡 |
 | 8 | Deploy on AWS, public demo | ⏳ |
 
 ## Try it
@@ -45,7 +45,8 @@ uv run ruff check . && uv run ruff format .
 ```bash
 uv run python -m scripts.seed                   # demo tenants + API keys → data/seed-keys.json
 uv run python -m scripts.build_corpus_formats   # render HR → DOCX, engineering → PDF from Markdown sources
-uv run python -m scripts.ingest_corpus          # 130 docs / 3 tenants → 792 chunks (~31 s on a laptop)
+uv run python -m scripts.ingest_corpus          # 130 docs / 3 tenants → 1,221 chunks (~31 s on a laptop)
+uv run python -m scripts.reindex                # rebuild chunks/metadata after a parser change (no re-upload)
 uv run python -m scripts.eval_retrieval         # recall@k / MRR / ACL leaks / latency per retrieval config
 
 curl -s localhost:8000/search -H "X-API-Key: $ACME_KEY" -H 'content-type: application/json' \
@@ -63,26 +64,32 @@ Answers with no valid citation become abstentions by design.
 ## Corpus
 
 Synthetic but production-shaped, designed for evaluation (`datasets/corpus/DESIGN*.md` are the ground truth):
-**130 documents, 3 tenants, 3 formats** (63 PDF, 15 DOCX, 52 Markdown) → 792 chunks. Includes a 4,500-word handbook,
+**130 documents, 3 tenants, 3 formats** (63 PDF, 15 DOCX, 52 Markdown) → 1,221 section-level chunks (PDF headings are
+recovered from font size). Includes a 4,500-word handbook,
 policy versions that supersede each other, near-duplicate summaries, 30 templated meeting notes with planted decisions,
 12 incident postmortems, 8 runbooks, restricted documents, and a third tenant that appears only in another tenant's
 confidential memo (cross-tenant leak test). `scripts/build_corpus_formats.py` renders DOCX/PDF from Markdown sources.
 
 ## Retrieval numbers (dev set, 61 questions, 130-doc corpus, k=5, local CPU)
 
+Current (2026-12-05, after layout-aware PDF parsing; earlier numbers in parentheses):
+
 | config | recall@5 | MRR | ACL leaks | p50 ms | p95 ms |
 |---|---|---|---|---|---|
-| dense (bge-small-en-v1.5, HNSW) | 0.905 | 0.764 | 0 | 7.1 | 9.0 |
-| keyword (Postgres FTS, OR terms) + exact identifiers | 0.871 | 0.620 | 0 | 2.3 | 7.1 |
-| **hybrid (RRF of dense + keyword + exact) — default** | **0.957** | **0.833** | 0 | 9.0 | 13.1 |
-| hybrid + MiniLM cross-encoder rerank | 0.905 | 0.736 | 0 | 549.2 | 646.1 |
+| dense (bge-small-en-v1.5, HNSW) | 0.931 (0.905) | 0.820 (0.764) | 0 | 7.2 | 8.4 |
+| keyword (Postgres FTS, OR terms) + exact identifiers | 0.931 (0.871) | 0.706 (0.620) | 0 | 5.4 | 9.1 |
+| **hybrid (RRF of dense + keyword + exact) — default** | **0.948** (0.957) | **0.808** (0.833) | 0 | 13.6 | 18.4 |
+| hybrid + MiniLM cross-encoder rerank | 0.957 (0.905) | 0.826 (0.736) | 0 | 186.3 | 363.0 |
 
 Honest notes: on the earlier 53-doc corpus every config scored 1.000 (saturated). On the realistic corpus hybrid wins.
 The small reranker *lowers* recall and MRR while costing ~500 ms, so it is **off by default** (`RERANK_ENABLED`) until a
 stronger reranker is measured. Two eval-driven fixes so far: keyword recall 0.333 → 0.976 by switching AND → OR term
 semantics, and hybrid 0.940 → 0.957 by adding a literal retriever for identifiers like `INC-2026-003` (which the text
-parser otherwise splits into `inc`, `2026`, `003`). Remaining misses: facts buried in noisy meeting notes and
-long-document competition (Milestone 6: recency signals, parent-child retrieval).
+parser otherwise splits into `inc`, `2026`, `003`). Section-level PDF chunks (2026-12-05) made dense and keyword much
+better on their own; hybrid lost half a question (release notes now compete with small meeting-note sections), and the
+reranker, which read only 512 tokens of the old 400-token page chunks, now *helps* (+0.009 recall, +0.018 MRR,
++186 ms). Re-measuring it on the generation eval is the next decision. Remaining misses: facts buried in noisy meeting
+notes and long-document competition.
 
 ## Evaluation (Milestone 5)
 
@@ -102,6 +109,28 @@ sliced (`--limit`, `--types`) to fit free-tier budgets; results are versioned un
 Correctness by type: ACL 1.00, unanswerable 1.00, multi-hop 0.92, direct 0.75, temporal 0.64, conflicting 0.43. The weak
 spot is clear: when two documents disagree, the model tends to report one value instead of flagging the conflict
 (Milestone 6 target). The remaining 110 questions run in daily slices within the free tier.
+
+### Conflicting sources (Milestone 6, slice 1)
+
+When documents disagree (handbook: on-call handover Monday 10:00 IST; team charter: 09:30; a later meeting decision:
+09:30 from 2026-07-06), the system now has to surface both and say so:
+- **Retrieval:** a second pass searches with the cross-encoder's best *answer sentence* to find other documents that
+  state the same fact (kept only if dense and keyword search agree; new documents only; ~70 ms, no LLM call).
+- **Context:** every evidence block carries the document's date; near-duplicates must also share their numbers, and the
+  newer copy wins (v2 handbook, not the v1 it replaced).
+- **Generation:** the model fills a `conflicts` field; the server keeps a conflict only if it cites two different
+  documents whose values actually differ, and returns it in `/ask` (`answers_with_conflicts` in `/admin/stats`).
+
+15 conflict questions (11 real conflicts, 4 no-conflict controls), baseline run the same day, same judge and rubric:
+
+| | correctness | conflicts reported | false conflicts | evidence recall | p50 |
+|---|---|---|---|---|---|
+| before | 0.533 | 1 / 11 | 0 / 4 | 0.689 | 1,213 ms |
+| after | **0.733** | **7 / 11** | **0 / 4** | **0.911** | 1,662 ms |
+
+Other question types are unchanged in what reaches the model (offline A/B over all 150 golden questions); the cost is
+latency from the extra output tokens. Remaining misses: two retrieval failures, two questions that name one document,
+one partial-answer abstention.
 
 ## Production features
 

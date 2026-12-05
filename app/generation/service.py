@@ -1,7 +1,7 @@
 """Answer a question with citations, or abstain.
 
-    retrieve (hybrid + rerank) → weak-evidence gate → assemble context → LLM → parse JSON → validate citations
-    → abstain if unsupported → log the query (latency, tokens, cost)
+    retrieve (hybrid) → weak-evidence gate → corroborate (second pass on the answer sentence) → assemble context
+    → LLM → parse JSON → validate citations + conflicts → abstain if unsupported → log the query
 
 Two abstention paths, on purpose:
 - *Before* the LLM: no hits, or the best reranker score is below `abstain_min_score`. Costs zero tokens and is
@@ -11,6 +11,11 @@ Two abstention paths, on purpose:
 
 Citation validation is the security boundary: every [n] must map to a chunk that was in the authorised, included
 evidence. Anything else is dropped and recorded in `dropped_citations`.
+
+Conflicts (note 08) get the same treatment: the model reports them as structured data, and the server keeps a
+conflict only if it can be checked — at least two claims, each citing included evidence, from at least two
+different documents, with values that actually differ. Anything else is dropped (`dropped_conflicts`), which is
+what stops "both documents say 24 days" from being shown as a disagreement.
 """
 
 import json
@@ -18,6 +23,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,6 +37,7 @@ from app.generation.prompts import SYSTEM_PROMPT, build_user_prompt
 from app.llm import LLMError, LLMProvider, estimate_cost_usd
 from app.models import QueryLog
 from app.rerank import get_reranker
+from app.retrieval.corroborate import Corroboration, corroborate
 from app.retrieval.service import Mode, search
 
 log = logging.getLogger(__name__)
@@ -46,6 +53,9 @@ class BudgetExceeded(RuntimeError):
 
 _JSON_BLOCK = re.compile(r"\{.*\}", re.S)
 _CITE = re.compile(r"\[(\d+)\]")
+_NUM = re.compile(r"\d+")
+_ALNUM = re.compile(r"[a-z]+")
+_FILLER = {"the", "a", "an", "is", "are", "at", "on", "in", "of", "per", "each", "every", "and", "to", "for"}
 
 
 @dataclass
@@ -57,6 +67,22 @@ class Citation:
     section_path: str | None
     page_number: int | None
     excerpt: str
+
+
+@dataclass
+class ConflictClaim:
+    value: str
+    n: int
+    document_id: UUID
+    document_title: str
+    content_date: date | None
+
+
+@dataclass
+class Conflict:
+    topic: str
+    claims: list[ConflictClaim]
+    resolved_by: int | None  # evidence number of the source that explicitly replaces the others, or None
 
 
 @dataclass
@@ -79,8 +105,11 @@ class AnswerResult:
     total_ms: float
     hits_considered: int = 0
     best_score: float | None = None
+    corroboration: Corroboration | None = None
     raw_model_output: str | None = None
     timings: dict[str, float] = field(default_factory=dict)
+    conflicts: list[Conflict] = field(default_factory=list)
+    dropped_conflicts: int = 0
 
 
 def parse_model_json(text: str) -> dict | None:
@@ -137,6 +166,61 @@ def validate_citations(raw: list, answer_text: str, trace: ContextTrace) -> tupl
             )
         )
     kept.sort(key=lambda c: c.n)
+    return kept, dropped
+
+
+def value_key(value: str) -> tuple:
+    """What a claimed value *means*, for comparing two claims: its numbers in order when it has any
+    ('Monday 09:30 IST' → (9, 30); '₹8,000 per week' → (8000,)), otherwise its content words.
+    So '24 days' and '24 days per year' are the same value, and '10:00' vs '09:30' are different."""
+    nums = tuple(int(n) for n in _NUM.findall(value.replace(",", "")))
+    if nums:
+        return ("n", *nums)
+    return ("w", *sorted(set(_ALNUM.findall(value.lower())) - _FILLER))
+
+
+def validate_conflicts(raw: object, trace: ContextTrace) -> tuple[list[Conflict], int]:
+    """Keep only conflicts the server can check. Returns (kept, number dropped)."""
+    if not isinstance(raw, list):
+        return [], 0
+    by_n = {e.n: e for e in trace.included}
+    kept: list[Conflict] = []
+    dropped = 0
+    for item in raw:
+        if not isinstance(item, dict):
+            dropped += 1
+            continue
+        claims: list[ConflictClaim] = []
+        seen: set[int] = set()
+        for c in item.get("claims") or []:
+            if not isinstance(c, dict):
+                continue
+            try:
+                n = int(c.get("cite"))
+            except (TypeError, ValueError):
+                continue
+            e = by_n.get(n)
+            value = str(c.get("value") or "").strip()
+            if e is None or not value or n in seen:
+                continue  # cites evidence the model never saw, or says nothing
+            seen.add(n)
+            claims.append(ConflictClaim(value[:300], n, e.document_id, e.document_title, e.content_date))
+        differs = len({value_key(c.value) for c in claims}) >= 2
+        two_docs = len({c.document_id for c in claims}) >= 2
+        if len(claims) < 2 or not differs or not two_docs:
+            dropped += 1
+            continue
+        try:
+            rb = int(item["resolved_by"]) if item.get("resolved_by") is not None else None
+        except (TypeError, ValueError):
+            rb = None
+        kept.append(
+            Conflict(
+                topic=str(item.get("topic") or "")[:200],
+                claims=claims,
+                resolved_by=rb if rb in by_n else None,
+            )
+        )
     return kept, dropped
 
 
@@ -197,13 +281,33 @@ async def answer_question(
         await log_query(session, tenant, finish(result), mode)
         return result
 
-    # 3. context assembly
-    trace = assemble(
-        res.hits, max_tokens=s.max_context_tokens, max_items=top_k, max_per_document=s.max_chunks_per_document
-    )
-    user_prompt = build_user_prompt(question, render_evidence(trace))
+    # 3. corroboration: a second pass for other sources that state the same fact (so disagreements are visible)
+    corr: Corroboration | None = None
+    if s.corroboration_enabled:
+        corr = await corroborate(
+            session,
+            tenant,
+            question,
+            res.hits,
+            embedder=get_embedding_provider(),
+            reranker=get_reranker(),
+            first_pass_top=top_k,
+        )
+        res.timings_ms["corroboration"] = corr.ms
+        retrieval_ms += corr.ms
 
-    # 4. LLM
+    # 4. context assembly
+    trace = assemble(
+        res.hits,
+        max_tokens=s.max_context_tokens,
+        max_items=top_k,
+        max_per_document=s.max_chunks_per_document,
+        corroborating=corr.added if corr else None,
+    )
+    today = datetime.now(UTC).date().isoformat()
+    user_prompt = build_user_prompt(question, render_evidence(trace), today)
+
+    # 5. LLM
     if s.tenant_daily_token_budget > 0:
         used = await cache.tokens_used_today(tenant.tenant_id)
         if used >= s.tenant_daily_token_budget:
@@ -211,8 +315,9 @@ async def answer_question(
     llm_result = await llm.complete(SYSTEM_PROMPT, user_prompt, max_tokens=s.max_answer_tokens)  # may raise LLMError
     await cache.add_tokens(tenant.tenant_id, llm_result.input_tokens + llm_result.output_tokens)
 
-    # 5. parse + validate
+    # 6. parse + validate
     parsed = parse_model_json(llm_result.text)
+    raw_conflicts: object = []
     if parsed is None:
         answer_text, raw_cites, abstain, confidence = "", [], True, "low"
         # distinguish "hit the token cap" (a budget problem we can fix) from "model ignored the format"
@@ -220,16 +325,22 @@ async def answer_question(
     else:
         answer_text = str(parsed.get("answer") or "")
         raw_cites = parsed.get("citations") or []
+        if not isinstance(raw_cites, list):
+            raw_cites = []
         abstain = bool(parsed.get("abstain", False))
         confidence = str(parsed.get("confidence") or "medium")
         abstain_reason = "model_abstained" if abstain else None
+        raw_conflicts = parsed.get("conflicts") or []
 
-    citations, dropped = validate_citations(raw_cites, answer_text, trace)
+    conflicts, dropped_conflicts = validate_conflicts(raw_conflicts, trace)
+    # sources behind a reported conflict are sources of the answer: the reader must be able to open both
+    conflict_cites = [c.n for k in conflicts for c in k.claims] + [k.resolved_by for k in conflicts if k.resolved_by]
+    citations, dropped = validate_citations(list(raw_cites) + conflict_cites, answer_text, trace)
     if not abstain and not citations:
         abstain, abstain_reason, confidence = True, "unsupported_answer", "low"
         answer_text = "I could not produce an answer supported by the available evidence."
     if abstain:
-        citations = []  # an abstention carries no citations
+        citations, conflicts = [], []  # an abstention carries no citations and no conflicts
 
     result = AnswerResult(
         question=question,
@@ -252,6 +363,9 @@ async def answer_question(
         best_score=best,
         raw_model_output=llm_result.text,
         timings=res.timings_ms,
+        corroboration=corr,
+        conflicts=conflicts,
+        dropped_conflicts=dropped_conflicts,
     )
     await log_query(session, tenant, finish(result), mode)
     return result
@@ -268,6 +382,7 @@ async def log_query(session: AsyncSession, tenant: TenantContext, r: AnswerResul
             abstain_reason=r.abstain_reason,
             citation_count=len(r.citations),
             dropped_citation_count=len(r.dropped_citations),
+            conflict_count=len(r.conflicts),
             hits_considered=r.hits_considered,
             best_score=r.best_score,
             llm_provider=r.provider,
@@ -297,6 +412,7 @@ async def log_cache_hit(
             abstain_reason=payload.get("abstain_reason"),
             citation_count=len(payload.get("citations") or []),
             dropped_citation_count=len(payload.get("dropped_citations") or []),
+            conflict_count=len(payload.get("conflicts") or []),
             llm_provider=payload.get("provider"),
             llm_model=payload.get("model"),
             input_tokens=0,
@@ -319,4 +435,15 @@ async def _commit_log(session: AsyncSession) -> None:
         await session.rollback()
 
 
-__all__ = ["AnswerResult", "Citation", "LLMError", "answer_question", "parse_model_json", "validate_citations"]
+__all__ = [
+    "AnswerResult",
+    "Citation",
+    "Conflict",
+    "ConflictClaim",
+    "LLMError",
+    "answer_question",
+    "parse_model_json",
+    "validate_citations",
+    "validate_conflicts",
+    "value_key",
+]

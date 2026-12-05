@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     # Retrieval
     rerank_enabled: bool = False  # measured on the 130-doc corpus: MiniLM rerank lowered recall and added ~500 ms
     max_chunks_per_document: int = 3  # context diversity: a 78-chunk handbook must not crowd out other sources
+    # Second retrieval pass keyed on the best answer sentence: finds other sources stating the same fact, so the
+    # model can see when they disagree (app/retrieval/corroborate.py, note 08). Costs a cross-encoder pass over
+    # short sentences + one hybrid search; no LLM call.
+    corroboration_enabled: bool = True
 
     # Generation / context engineering
     max_context_tokens: int = 3000  # evidence budget handed to the model

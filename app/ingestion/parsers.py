@@ -56,19 +56,112 @@ def parse(data: bytes, mime_type: str) -> list[Block]:
     raise ParseError(f"No parser for {mime_type}")
 
 
+@dataclass(frozen=True)
+class _PdfPara:
+    page: int
+    text: str
+    size: float  # largest font size in the paragraph
+
+
+HEADING_SIZE_RATIO = 1.15  # a paragraph ≥ 15 % larger than body text is a heading candidate
+HEADING_MAX_CHARS = 120  # ...as long as it is short; a big-font paragraph is a pull quote, not a heading
+_DIGITS = re.compile(r"\d+")
+
+
 def parse_pdf(data: bytes) -> list[Block]:
+    """PDF → section blocks, using font size to recover the heading structure a PDF does not store.
+
+    PDFs have no "heading" element, only positioned text with fonts. Layout-aware parsing reads PyMuPDF's
+    blocks (≈ paragraphs) with their font sizes, takes the most common size as body text, and treats short
+    paragraphs set noticeably larger as headings; distinct heading sizes, largest first, become levels 1, 2, 3.
+    Result: PDFs get the same section paths ("Fleet Team Charter > On-call") and section-sized chunks that
+    Markdown and DOCX already had. Lines repeated on most pages (running header/footer) are dropped.
+    A PDF without detectable headings falls back to one block per page (page numbers stay exact).
+    """
     try:
         doc = pymupdf.open(stream=data, filetype="pdf")
     except Exception as e:  # pymupdf raises a few different exception types for bad input
         raise ParseError(f"Could not open PDF: {e}") from e
-    blocks: list[Block] = []
+    paras: list[_PdfPara] = []
     with doc:
+        n_pages = doc.page_count
         for i, page in enumerate(doc, start=1):
-            text = normalize(page.get_text("text"))
-            if text:
-                blocks.append(Block(text=text, page_number=i))
-    if not blocks:
+            for b in page.get_text("dict")["blocks"]:
+                if b.get("type") != 0:  # 1 = image block
+                    continue
+                # A PyMuPDF block is roughly a paragraph, but a small label line can share a block with a big
+                # title. Split the block wherever the font size changes, so each run has one size.
+                runs: list[tuple[float, list[str]]] = []
+                for line in b["lines"]:
+                    spans = [s for s in line["spans"] if s["text"].strip()]
+                    if not spans:
+                        continue
+                    text = "".join(s["text"] for s in line["spans"]).strip()
+                    size = round(max(s["size"] for s in spans), 1)
+                    if runs and runs[-1][0] == size:
+                        runs[-1][1].append(text)
+                    else:
+                        runs.append((size, [text]))
+                for size, lines in runs:
+                    # wrapped lines of one paragraph join with a space; table rows ("a | b") keep their line breaks
+                    sep = "\n" if any(" | " in ln for ln in lines) else " "
+                    paras.append(_PdfPara(i, normalize(sep.join(lines)), size))
+    paras = _drop_running_lines(paras, n_pages)
+    if paras and _CLASSIFICATION_LINE.match(paras[0].text):
+        paras = paras[1:]  # metadata label, not content (same rule as Markdown)
+    if not paras:
         raise ParseError("PDF contains no extractable text (scanned image? OCR not supported)")
+    return _pdf_sections(paras)
+
+
+def _drop_running_lines(paras: list[_PdfPara], n_pages: int) -> list[_PdfPara]:
+    """Remove running headers/footers: text that repeats (ignoring digits, e.g. page numbers) on ≥ half the pages."""
+    if n_pages < 2:
+        return paras
+    pages_with: dict[str, set[int]] = {}
+    for p in paras:
+        pages_with.setdefault(_DIGITS.sub("#", p.text.lower()), set()).add(p.page)
+    threshold = max(2, (n_pages + 1) // 2)
+    return [p for p in paras if len(pages_with[_DIGITS.sub("#", p.text.lower())]) < threshold]
+
+
+def _pdf_sections(paras: list[_PdfPara]) -> list[Block]:
+    weight: dict[float, int] = {}
+    for p in paras:
+        weight[p.size] = weight.get(p.size, 0) + len(p.text)
+    body = max(weight, key=lambda s: weight[s])  # the size most characters are set in
+    heading_sizes = sorted(
+        {p.size for p in paras if p.size >= body * HEADING_SIZE_RATIO and len(p.text) <= HEADING_MAX_CHARS},
+        reverse=True,
+    )
+    level_of = {s: i + 1 for i, s in enumerate(heading_sizes)}
+
+    blocks: list[Block] = []
+    path: list[str] = []
+    buf: list[str] = []
+    buf_page: int | None = None
+
+    def flush() -> None:
+        nonlocal buf_page
+        text = "\n\n".join(buf).strip()
+        if text:
+            blocks.append(Block(text=text, page_number=buf_page, section_path=" > ".join(path) or None))
+        buf.clear()
+        buf_page = None
+
+    for p in paras:
+        level = level_of.get(p.size) if len(p.text) <= HEADING_MAX_CHARS else None
+        if level is not None:
+            flush()
+            del path[level - 1 :]
+            path.append(p.text)
+            continue
+        if not heading_sizes and buf_page is not None and p.page != buf_page:
+            flush()  # no structure found → one block per page, as before
+        if buf_page is None:
+            buf_page = p.page  # a section's citation page is the page it starts on
+        buf.append(p.text)
+    flush()
     return blocks
 
 

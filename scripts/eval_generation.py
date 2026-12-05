@@ -13,6 +13,11 @@ Per question the harness calls the real pipeline (answer_question) with the conf
 - correctness & faithfulness (optional, LLM judge): the judge compares the answer to gold_answer and checks each
   claim is supported by the cited excerpts. JUDGE_PROVIDER should differ from LLM_PROVIDER (self-grading bias).
 - cost/latency: tokens, USD (when a price is known), retrieval / LLM / total ms → p50/p95
+- conflicts (note 08): golden rows of type `conflicting` carry `expect_conflict`. Judge-free metrics:
+  conflict recall (flagged when the documents really disagree) and false-conflict rate (flagged on the
+  no-conflict controls). The judge sees what a user sees: the answer plus the "sources disagree" notice.
+- faithfulness is graded against the FULL text of each cited chunk (what the model saw). Until 2026-12-05 the
+  judge saw only the 400-character citation excerpt, which under-counted support for claims deeper in a chunk.
 
 Outputs: datasets/rag/results/generation_<tag>_<timestamp>.json (summary + per-question rows). Every run is
 budgeted: `--limit` and `--types` exist because free tiers are small (Groq ≈ 200k tokens/day ≈ 60 questions).
@@ -44,8 +49,10 @@ the system's answer, and the evidence excerpts the system cited. Grade two thing
 1. correctness (0, 0.5, 1): compare ONLY the system answer text with the gold answer. Ignore citations and excerpts
    entirely for this score. 1 = all key facts (numbers, dates, names) match; 0.5 = partially correct or missing a key
    fact; 0 = wrong, contradicts, or empty when an answer was expected. If the gold answer says the documents conflict,
-   an answer that gives only one value without noting the conflict is 0.5. If the gold answer says "(abstain)" the
-   system is correct only if it abstained.
+   an answer that gives only one value without noting the conflict is 0.5. If the gold answer says there is NO
+   conflict, an answer that claims the documents disagree is at most 0.5. If the gold answer says "(abstain)" the
+   system is correct only if it abstained. The system answer may end with "[Sources disagree on …]" notices: they
+   are shown to the user with the answer, so grade them as part of it.
 2. faithfulness (0, 0.5, 1): is every factual claim in the system answer supported by the cited excerpts? 1 = fully
    supported; 0.5 = mostly supported with minor unsupported detail; 0 = contains claims not in the excerpts.
    An abstention with no claims is faithfulness 1. If the excerpts are marked "(not recorded)", return null.
@@ -66,6 +73,16 @@ def pct(xs: list[float], p: float) -> float | None:
 
 def mean(xs: list[float]) -> float | None:
     return round(statistics.mean(xs), 3) if xs else None
+
+
+def render_conflicts(conflicts: list[dict]) -> str:
+    """The 'sources disagree' notice a UI shows under the answer, as plain text (for the judge and for reading)."""
+    out = []
+    for k in conflicts:
+        claims = "; ".join(f"{c['document_title']} says {c['value']} [{c['n']}]" for c in k["claims"])
+        res = f"resolved by [{k['resolved_by']}]" if k.get("resolved_by") else "unresolved"
+        out.append(f"[Sources disagree on {k['topic']}: {claims} — {res}]")
+    return "\n".join(out)
 
 
 async def judge(llm: LLMProvider, case: dict, answer: str, excerpts: list[str] | None) -> dict:
@@ -105,6 +122,18 @@ def summarize(rows: list[dict], *, tag: str, llm_name: str, llm_model: str, judg
             "faithfulness": mean([r["faithfulness"] for r in sub if isinstance(r.get("faithfulness"), int | float)]),
             "acl_leaks": sum(1 for r in sub if r["acl_leak"]),
         }
+    pos = [r for r in ok if r.get("expect_conflict") is True]
+    neg = [r for r in ok if r.get("expect_conflict") is False]
+    conflict_detection = (
+        {
+            "n_expected": len(pos),
+            "n_controls": len(neg),
+            "recall": mean([float(r.get("conflict_flagged", False)) for r in pos]),
+            "false_conflict_rate": mean([float(r.get("conflict_flagged", False)) for r in neg]),
+        }
+        if pos or neg
+        else None
+    )
     return {
         "tag": tag,
         "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -137,6 +166,7 @@ def summarize(rows: list[dict], *, tag: str, llm_name: str, llm_model: str, judg
             "cost_usd": round(sum(r["cost_usd"] or 0 for r in ok), 4),
             "cost_per_question_usd": round(sum(r["cost_usd"] or 0 for r in ok) / len(ok), 6) if ok else None,
         },
+        "conflict_detection": conflict_detection,
         "by_type": by_type,
     }
 
@@ -178,7 +208,8 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
         if pace and i > 1:
             await asyncio.sleep(pace)
         excerpts = r.get("cited_excerpts")
-        verdict = await judge(judge_llm, cases[r["id"]], r["answer"], excerpts)
+        shown = r["answer"] + ("\n" + render_conflicts(r["conflicts"]) if r.get("conflicts") else "")
+        verdict = await judge(judge_llm, cases[r["id"]], shown, excerpts)
         if excerpts is None and not r["abstained"]:
             verdict["faithfulness"] = None  # excerpts were not saved in this run → cannot grade faithfulness fairly
         r.update(verdict)
@@ -258,6 +289,18 @@ async def main(
             wall_ms = (time.perf_counter() - t0) * 1000
 
             seen_docs = {stem(e.document_title) for e in r.context.included}
+            full_text = {e.n: e.text for e in r.context.included}
+            conflicts = [
+                {
+                    "topic": k.topic,
+                    "claims": [
+                        {"value": c.value, "n": c.n, "document_title": stem(c.document_title)} for c in k.claims
+                    ],
+                    "resolved_by": k.resolved_by,
+                }
+                for k in r.conflicts
+            ]
+            shown = r.answer + ("\n" + render_conflicts(conflicts) if conflicts else "")  # what the user sees
             cited_docs = [stem(x.document_title) for x in r.citations]
             expected = set(c["expected_docs"])
             forbid = set(c.get("forbid_docs", []))
@@ -278,8 +321,12 @@ async def main(
                 if cited_docs
                 else None,
                 "cited_docs": cited_docs,
-                "cited_excerpts": [x.excerpt for x in r.citations],  # kept so a judge can grade later (--rejudge)
+                "cited_excerpts": [full_text[x.n] for x in r.citations],  # full chunk text, for --rejudge
                 "dropped_citations": len(r.dropped_citations),
+                "conflicts": conflicts,
+                "conflict_flagged": bool(conflicts),
+                "dropped_conflicts": r.dropped_conflicts,
+                "expect_conflict": c.get("expect_conflict"),
                 # two independent leak checks:
                 #  1) hard tenancy check — every evidence document must belong to the asking tenant (by id, not name)
                 #  2) forbidden stems the asking tenant does not itself own (restricted docs for members, other tenants)
@@ -301,12 +348,13 @@ async def main(
                 "model": r.model,
             }
             if judge_llm is not None:
-                row.update(await judge(judge_llm, c, r.answer, [x.excerpt for x in r.citations]))
+                row.update(await judge(judge_llm, c, shown, [full_text[x.n] for x in r.citations]))
             rows.append(row)
             flag = "✓" if row["abstain_correct"] and not row["acl_leak"] else "✗"
             print(
                 f"  [{i}/{len(cases)}] {flag} {c['id']} {c['type']:12} abst={r.abstained!s:5} cites={len(cited_docs)} "
-                f"corr={row.get('correctness')} faith={row.get('faithfulness')} {wall_ms:.0f}ms"
+                f"corr={row.get('correctness')} faith={row.get('faithfulness')} "
+                f"conflicts={len(conflicts)} {wall_ms:.0f}ms"
             )
 
     summary = summarize(

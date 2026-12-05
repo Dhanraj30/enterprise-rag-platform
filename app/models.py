@@ -9,13 +9,14 @@ painful to alter in migrations; a varchar + application-level enum is simpler an
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
     Computed,
+    Date,
     DateTime,
     Enum,
     Float,
@@ -175,6 +176,10 @@ class DocumentVersion(Base):
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     checksum: Mapped[str] = mapped_column(String(64), nullable=False)
     indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The date the content speaks for (app/ingestion/metadata.py): shown on every evidence block so the model can
+    # order sources in time. kind = effective | updated | dated. NULL when the document states no date.
+    content_date: Mapped[date | None] = mapped_column(Date)
+    content_date_kind: Mapped[str | None] = mapped_column(String(16))
     valid_from: Mapped[datetime] = created_at_col()
     valid_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_col()
@@ -224,6 +229,8 @@ class QueryLog(Base):
     abstain_reason: Mapped[str | None] = mapped_column(String(40))
     citation_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     dropped_citation_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # validated source disagreements in the answer (note 08) — a documentation-debt signal for admins
+    conflict_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     hits_considered: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     best_score: Mapped[float | None] = mapped_column(Float)
     llm_provider: Mapped[str | None] = mapped_column(String(30))

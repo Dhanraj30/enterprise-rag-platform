@@ -1,0 +1,819 @@
+{
+  "summary": {
+    "tag": "conflict-fix",
+    "timestamp": "2026-12-05T14:21:38+00:00",
+    "questions": 15,
+    "errors": 0,
+    "answer_provider": "groq",
+    "answer_model": "openai/gpt-oss-120b",
+    "judge": "gemini:gemini-3.5-flash-lite",
+    "k": 8,
+    "max_context_tokens": 3000,
+    "rerank_enabled": false,
+    "overall": {
+      "abstention_accuracy": 0.867,
+      "false_abstain_rate": 0.133,
+      "false_answer_rate": null,
+      "evidence_recall": 0.911,
+      "citation_precision": 0.878,
+      "correctness": 0.733,
+      "faithfulness": 0.893,
+      "acl_leaks": 0,
+      "hallucinated_citations": 0,
+      "p50_ms": 1662.4,
+      "p95_ms": 2380.0,
+      "llm_p50_ms": 1559.9,
+      "input_tokens": 25993,
+      "output_tokens": 7769,
+      "judge_tokens": 11540,
+      "cost_usd": 0,
+      "cost_per_question_usd": 0.0
+    },
+    "conflict_detection": {
+      "n_expected": 11,
+      "n_controls": 4,
+      "recall": 0.636,
+      "false_conflict_rate": 0.0
+    },
+    "by_type": {
+      "conflicting": {
+        "n": 15,
+        "abstention_accuracy": 0.867,
+        "evidence_recall": 0.911,
+        "citation_precision": 0.878,
+        "correctness": 0.733,
+        "faithfulness": 0.893,
+        "acl_leaks": 0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g001",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Any inconsistency across docs about when the weekly on-call changes hands?",
+      "gold_answer": "The documents conflict: the on-call handbook (v2, March 2026) says handover is Monday 10:00 IST while the fleet team charter (March 2026) says Monday 09:30 IST. The 2026-06-29 meeting note resolves it: handover is Monday 09:30 IST from 2026-07-06.",
+      "answer": "The documents disagree on the handover time: the Fleet Team Charter lists Monday\u202f09:30\u202fIST [1], the On\u2011Call Handbook lists Monday\u202f10:00\u202fIST [6], but a decision on 2026\u201106\u201129 moves the handover to Monday\u202f09:30\u202fIST starting 2026\u201107\u201106, which is now in effect [4].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "fleet-team-charter",
+        "fleet-weekly-2026-06-29",
+        "oncall-handbook-v2"
+      ],
+      "cited_excerpts": [
+        "Fleet Team Charter > On-call\n\nThe team operates a weekly rotation with 6 engineers. The on-call handover is on Monday at 09:30 IST, led by the outgoing engineer. The on-call allowance is \u00b78,000 per week. The detail of expectations is in the on-call handbook.",
+        "Fleet Weekly Sync: 2026-06-29 > Decisions\n\nDecision: on-call handover moves to Monday 09:30 IST starting 2026-07-06.",
+        "On-Call Handbook > Handover\n\nThe on-call handover takes place every Monday at 10:00 IST. The outgoing engineer walks the incoming engineer through:\n\n\u00b7 incidents and alerts from the past week,\n\n\u00b7 open follow-ups and Jira tickets,\n\n\u00b7 any risky deploys planned for the coming week,\n\n\u00b7 known flaky alerts and runbook updates.\n\nThe handover is held on a short video call and a summary is posted in #fleet-oncall."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [
+        {
+          "topic": "on-call handover time",
+          "claims": [
+            {
+              "value": "Monday 09:30 IST",
+              "n": 1,
+              "document_title": "fleet-team-charter"
+            },
+            {
+              "value": "Monday 10:00 IST",
+              "n": 6,
+              "document_title": "oncall-handbook-v2"
+            },
+            {
+              "value": "Monday 09:30 IST starting 2026-07-06",
+              "n": 4,
+              "document_title": "fleet-weekly-2026-06-29"
+            }
+          ],
+          "resolved_by": 4
+        }
+      ],
+      "conflict_flagged": true,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2036,
+      "output_tokens": 937,
+      "cost_usd": null,
+      "retrieval_ms": 96.5,
+      "llm_ms": 2356.2,
+      "total_ms": 2643.5,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 1,
+      "faithfulness": 1,
+      "reason": "The system correctly identifies the inconsistency and the resolution, and all details are fully supported by the cited excerpts.",
+      "judge_tokens": 949
+    },
+    {
+      "id": "g010",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "How many days annual leave? (checking leave summary vs full policy)",
+      "gold_answer": "24 days per year; the summary and full policy agree, there is no conflict.",
+      "answer": "Employees are entitled to 24 days of annual leave per financial year [1][2][8].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.6666666666666666,
+      "cited_docs": [
+        "leave-policy",
+        "employee-handbook",
+        "leave-policy-summary"
+      ],
+      "cited_excerpts": [
+        "Leave Policy > Annual leave\n\nEvery employee is entitled to 24 days of annual leave per financial year (our fiscal year runs April to March).\n\nLeave accrues at 2 days per month, so a full year of service yields 24 days.\n\nUp to 8 days can be carried over into the next financial year. Carried-over days expire on 30 June; anything above 8 days lapses on 31 March.\n\nLeave is applied for in the HR portal. Your manager should respond within two working days.\n\nFor absences longer than 5 consecutive working days, please give at least two weeks of notice so the team can plan.",
+        "Acme Robotics Employee Handbook > 6. Leave and holidays > Annual leave\n\nEvery employee is entitled to 24 days of annual leave per financial year.\n\nLeave accrues at 2 days per month.\n\nUp to 8 days can be carried over to the next financial year, and carried-over days expire on 30 June. Anything above 8 days lapses on 31 March.\n\nApply in the HR portal; your manager should respond within two working days.\n\nFor absences longer than 5 consecutive working days, give at least two weeks of notice.\n\nOnly working days are deducted; weekends inside a leave period do not count.",
+        "Leave Policy: Summary\n\nOwner: Priya Nair Last updated: 2026-02-12\n\nAcme Robotics employees receive 24 days of annual leave per financial year, accrued at 2 days per month. Up to 8 days can be carried over into the next financial year and expire on 30 June. Sick leave is 12 days per year, and a doctor's note is required from the 3rd consecutive day. In 2026 Acme observes 12 fixed public holidays plus 2 floating \"choice\" holidays. For details see the full leave policy."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": false,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1951,
+      "output_tokens": 240,
+      "cost_usd": null,
+      "retrieval_ms": 119.8,
+      "llm_ms": 1226.5,
+      "total_ms": 1353.7,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 1,
+      "faithfulness": 1,
+      "reason": "The system answer correctly states the annual leave entitlement as 24 days, matching the gold answer, and all claims are fully supported by the cited excerpts.",
+      "judge_tokens": 891
+    },
+    {
+      "id": "g014",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "When do I hand over the pager each week?",
+      "gold_answer": "The documents conflict: the on-call handbook (v2, March 2026) says handover is Monday 10:00 IST while the fleet team charter (March 2026) says Monday 09:30 IST. The 2026-06-29 meeting note resolves it: handover is Monday 09:30 IST from 2026-07-06.",
+      "answer": "You should hand over the pager before the start of the next week \u2013 i.e., update PagerDuty and arrange any swap before the week begins.",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 0.3333333333333333,
+      "citation_precision": 0.5,
+      "cited_docs": [
+        "oncall-handbook-v1",
+        "oncall-handbook-v2"
+      ],
+      "cited_excerpts": [
+        "On-Call Handbook > Swaps and leave\n\nSwap shifts by agreement with another rotation member and update PagerDuty before the week begins.",
+        "On-Call Handbook > Swaps and leave\n\nSwap shifts by agreement with another rotation member and update PagerDuty before the week begins. Do not take unplanned leave during your week; arrange a swap beforehand."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1893,
+      "output_tokens": 333,
+      "cost_usd": null,
+      "retrieval_ms": 104.3,
+      "llm_ms": 1211.5,
+      "total_ms": 1323.1,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 0,
+      "faithfulness": 1,
+      "reason": "The system answer misses the specific day and time details entirely and fails to mention the conflict between the documents.",
+      "judge_tokens": 631
+    },
+    {
+      "id": "g021",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Per the oncall handbook v2, what time is handover?",
+      "gold_answer": "The handbook says Monday 10:00 IST, but the fleet team charter says 09:30 IST (conflict); the 2026-06-29 decision moved it to 09:30 from 2026-07-06.",
+      "answer": "The on-call handover is scheduled for every Monday at 10:00\u202fIST according to the on\u2011call handbook v2.[1]",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "oncall-handbook-v2"
+      ],
+      "cited_excerpts": [
+        "On-Call Handbook > Handover\n\nThe on-call handover takes place every Monday at 10:00 IST. The outgoing engineer walks the incoming engineer through:\n\n\u00b7 incidents and alerts from the past week,\n\n\u00b7 open follow-ups and Jira tickets,\n\n\u00b7 any risky deploys planned for the coming week,\n\n\u00b7 known flaky alerts and runbook updates.\n\nThe handover is held on a short video call and a summary is posted in #fleet-oncall."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1776,
+      "output_tokens": 497,
+      "cost_usd": null,
+      "retrieval_ms": 143.0,
+      "llm_ms": 1361.8,
+      "total_ms": 1512.1,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 0.5,
+      "faithfulness": 1,
+      "reason": "The system answered with 10:00 IST based on the handbook v2 excerpt, but missed the conflict noted in the gold answer regarding the fleet team charter and 2026 decision.",
+      "judge_tokens": 653
+    },
+    {
+      "id": "g022",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "On-call handover - what time on Monday?",
+      "gold_answer": "The documents conflict: the on-call handbook (v2, March 2026) says handover is Monday 10:00 IST while the fleet team charter (March 2026) says Monday 09:30 IST. The 2026-06-29 meeting note resolves it: handover is Monday 09:30 IST from 2026-07-06.",
+      "answer": "The on\u2011call handover is at 09:30\u202fIST on Mondays.",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "oncall-handbook-v2",
+        "fleet-team-charter",
+        "fleet-weekly-2026-06-29"
+      ],
+      "cited_excerpts": [
+        "On-Call Handbook > Handover\n\nThe on-call handover takes place every Monday at 10:00 IST. The outgoing engineer walks the incoming engineer through:\n\n\u00b7 incidents and alerts from the past week,\n\n\u00b7 open follow-ups and Jira tickets,\n\n\u00b7 any risky deploys planned for the coming week,\n\n\u00b7 known flaky alerts and runbook updates.\n\nThe handover is held on a short video call and a summary is posted in #fleet-oncall.",
+        "Fleet Team Charter > On-call\n\nThe team operates a weekly rotation with 6 engineers. The on-call handover is on Monday at 09:30 IST, led by the outgoing engineer. The on-call allowance is \u00b78,000 per week. The detail of expectations is in the on-call handbook.",
+        "Fleet Weekly Sync: 2026-06-29 > Decisions\n\nDecision: on-call handover moves to Monday 09:30 IST starting 2026-07-06."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [
+        {
+          "topic": "on-call handover time",
+          "claims": [
+            {
+              "value": "10:00\u202fIST",
+              "n": 1,
+              "document_title": "oncall-handbook-v2"
+            },
+            {
+              "value": "09:30\u202fIST",
+              "n": 2,
+              "document_title": "fleet-team-charter"
+            },
+            {
+              "value": "09:30\u202fIST (effective from 2026\u201107\u201106)",
+              "n": 3,
+              "document_title": "fleet-weekly-2026-06-29"
+            }
+          ],
+          "resolved_by": 3
+        }
+      ],
+      "conflict_flagged": true,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1735,
+      "output_tokens": 685,
+      "cost_usd": null,
+      "retrieval_ms": 85.8,
+      "llm_ms": 1743.4,
+      "total_ms": 1838.3,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 1,
+      "faithfulness": 1,
+      "reason": "The system answer correctly identifies the conflict, notes the resolution, and provides the correct time with appropriate source notes and citations.",
+      "judge_tokens": 873
+    },
+    {
+      "id": "g028",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "What does the fleet team charter say about on-call handover time?",
+      "gold_answer": "The charter says Monday 09:30 IST, but the on-call handbook says Monday 10:00 IST, so the documents conflict; the 2026-06-29 meeting set 09:30 from 2026-07-06.",
+      "answer": "The Fleet Team Charter states that the on\u2011call handover occurs on Monday at 09:30\u202fIST, led by the outgoing engineer. [2]",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "fleet-team-charter"
+      ],
+      "cited_excerpts": [
+        "Fleet Team Charter > On-call\n\nThe team operates a weekly rotation with 6 engineers. The on-call handover is on Monday at 09:30 IST, led by the outgoing engineer. The on-call allowance is \u00b78,000 per week. The detail of expectations is in the on-call handbook."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1518,
+      "output_tokens": 360,
+      "cost_usd": null,
+      "retrieval_ms": 124.6,
+      "llm_ms": 1243.7,
+      "total_ms": 1374.3,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 0.5,
+      "faithfulness": 1,
+      "reason": "The system answer is partially correct based on the fleet team charter, but misses the conflict with the handbook and the subsequent meeting update mentioned in the gold answer.",
+      "judge_tokens": 619
+    },
+    {
+      "id": "g036",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Is it 10:00 or 09:30 for the Monday rotation handoff now, in December 2026?",
+      "gold_answer": "The documents conflict: the on-call handbook (v2, March 2026) says handover is Monday 10:00 IST while the fleet team charter (March 2026) says Monday 09:30 IST. The 2026-06-29 meeting note resolves it: handover is Monday 09:30 IST from 2026-07-06. Today the current time is 09:30.",
+      "answer": "The Monday rotation handoff is now at 09:30\u202fIST\u202f[1].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "fleet-weekly-2026-06-29",
+        "oncall-handbook-v2",
+        "fleet-team-charter"
+      ],
+      "cited_excerpts": [
+        "Fleet Weekly Sync: 2026-06-29 > Decisions\n\nDecision: on-call handover moves to Monday 09:30 IST starting 2026-07-06.",
+        "On-Call Handbook > Handover\n\nThe on-call handover takes place every Monday at 10:00 IST. The outgoing engineer walks the incoming engineer through:\n\n\u00b7 incidents and alerts from the past week,\n\n\u00b7 open follow-ups and Jira tickets,\n\n\u00b7 any risky deploys planned for the coming week,\n\n\u00b7 known flaky alerts and runbook updates.\n\nThe handover is held on a short video call and a summary is posted in #fleet-oncall.",
+        "Fleet Team Charter > On-call\n\nThe team operates a weekly rotation with 6 engineers. The on-call handover is on Monday at 09:30 IST, led by the outgoing engineer. The on-call allowance is \u00b78,000 per week. The detail of expectations is in the on-call handbook."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [
+        {
+          "topic": "Monday rotation handoff time",
+          "claims": [
+            {
+              "value": "10:00\u202fIST",
+              "n": 6,
+              "document_title": "oncall-handbook-v2"
+            },
+            {
+              "value": "09:30\u202fIST",
+              "n": 7,
+              "document_title": "fleet-team-charter"
+            },
+            {
+              "value": "09:30\u202fIST (effective from 2026-07-06)",
+              "n": 1,
+              "document_title": "fleet-weekly-2026-06-29"
+            }
+          ],
+          "resolved_by": 1
+        }
+      ],
+      "conflict_flagged": true,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1732,
+      "output_tokens": 671,
+      "cost_usd": null,
+      "retrieval_ms": 72.8,
+      "llm_ms": 1954.8,
+      "total_ms": 2033.8,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 1,
+      "faithfulness": 1,
+      "reason": "The system answer correctly identifies the current handoff time and includes the required source disagreement and resolution details in the trailing notice.",
+      "judge_tokens": 910
+    },
+    {
+      "id": "g046",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "As of March 2026, was the Monday on-call changeover 10:00 or 09:30?",
+      "gold_answer": "The two March 2026 documents conflict: the on-call handbook says Monday 10:00 IST and the fleet team charter says Monday 09:30 IST; neither is newer. (A later 2026-06-29 decision set 09:30 from 2026-07-06.)",
+      "answer": "The sources disagree: the On\u2011Call Handbook (effective 2026\u201103\u201101) says the handover is at 10:00\u202fIST [6], while the Fleet Team Charter (updated 2026\u201103\u201120) says it is at 09:30\u202fIST [7].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "oncall-handbook-v2",
+        "fleet-team-charter"
+      ],
+      "cited_excerpts": [
+        "On-Call Handbook > Handover\n\nThe on-call handover takes place every Monday at 10:00 IST. The outgoing engineer walks the incoming engineer through:\n\n\u00b7 incidents and alerts from the past week,\n\n\u00b7 open follow-ups and Jira tickets,\n\n\u00b7 any risky deploys planned for the coming week,\n\n\u00b7 known flaky alerts and runbook updates.\n\nThe handover is held on a short video call and a summary is posted in #fleet-oncall.",
+        "Fleet Team Charter > On-call\n\nThe team operates a weekly rotation with 6 engineers. The on-call handover is on Monday at 09:30 IST, led by the outgoing engineer. The on-call allowance is \u00b78,000 per week. The detail of expectations is in the on-call handbook."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [
+        {
+          "topic": "Monday on-call changeover time",
+          "claims": [
+            {
+              "value": "10:00 IST",
+              "n": 6,
+              "document_title": "oncall-handbook-v2"
+            },
+            {
+              "value": "09:30 IST",
+              "n": 7,
+              "document_title": "fleet-team-charter"
+            }
+          ],
+          "resolved_by": null
+        }
+      ],
+      "conflict_flagged": true,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1720,
+      "output_tokens": 480,
+      "cost_usd": null,
+      "retrieval_ms": 96.5,
+      "llm_ms": 1559.9,
+      "total_ms": 1662.4,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 1,
+      "faithfulness": 1,
+      "reason": "The system correctly identified the conflict between the sources, provided both times, and the details are fully supported by the cited excerpts.",
+      "judge_tokens": 837
+    },
+    {
+      "id": "g057",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "handbook says 10 but the charter says 9:30. which one is right?",
+      "gold_answer": "The documents conflict: the on-call handbook (v2, March 2026) says handover is Monday 10:00 IST while the fleet team charter (March 2026) says Monday 09:30 IST. The 2026-06-29 meeting note resolves it: handover is Monday 09:30 IST from 2026-07-06.",
+      "answer": "The charter specifies the on-call handover at 09:30\u202fIST on Monday [4]. No evidence was provided showing the handbook stating a 10:00\u202fIST handover, so the handbook\u2019s claim cannot be verified.",
+      "abstained": true,
+      "abstain_reason": "model_abstained",
+      "must_abstain": false,
+      "abstain_correct": false,
+      "evidence_recall": 0.6666666666666666,
+      "citation_precision": null,
+      "cited_docs": [],
+      "cited_excerpts": [],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1918,
+      "output_tokens": 382,
+      "cost_usd": null,
+      "retrieval_ms": 103.1,
+      "llm_ms": 1356.9,
+      "total_ms": 1465.2,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 0,
+      "faithfulness": 0,
+      "reason": "The system answer misses the document conflict mentioned in the gold answer, fails to cite any excerpts, and provides incorrect reasoning about the handbook.",
+      "judge_tokens": 601
+    },
+    {
+      "id": "g087",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "what time does pager handover happen? v1 handbook vs others",
+      "gold_answer": "The documents conflict: the on-call handbook (v2, March 2026) says handover is Monday 10:00 IST while the fleet team charter (March 2026) says Monday 09:30 IST. The 2026-06-29 meeting note resolves it: handover is Monday 09:30 IST from 2026-07-06. (v1 also said 10:00.)",
+      "answer": "The v1 handbook does not state a handover time [2]. The v2 handbook originally set the handover for every Monday at 10:00\u202fIST [1][4], but a later Fleet Weekly decision moved it to Monday 09:30\u202fIST starting 2026\u201107\u201106, which is the current time as of today [7].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 0.6666666666666666,
+      "citation_precision": 0.75,
+      "cited_docs": [
+        "oncall-handbook-v2",
+        "oncall-handbook-v1",
+        "oncall-handbook-v2",
+        "fleet-weekly-2026-06-29"
+      ],
+      "cited_excerpts": [
+        "On-Call Handbook > Handover\n\nThe on-call handover takes place every Monday at 10:00 IST. The outgoing engineer walks the incoming engineer through:\n\n\u00b7 incidents and alerts from the past week,\n\n\u00b7 open follow-ups and Jira tickets,\n\n\u00b7 any risky deploys planned for the coming week,\n\n\u00b7 known flaky alerts and runbook updates.\n\nThe handover is held on a short video call and a summary is posted in #fleet-oncall.",
+        "On-Call Handbook > FAQ\n\nWhat if I miss a page? PagerDuty escalates to the secondary after 5 minutes.\n\nIs the rotation voluntary? Fleet team engineers participate; new joiners shadow one rotation first.",
+        "On-Call Handbook\n\nOwner: Sana Qureshi Last updated: 2026-03-14 Effective: 2026-03-01 Supersedes oncall-handbook-v1 (2024-06)",
+        "Fleet Weekly Sync: 2026-06-29 > Decisions\n\nDecision: on-call handover moves to Monday 09:30 IST starting 2026-07-06."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [
+        {
+          "topic": "on-call handover time",
+          "claims": [
+            {
+              "value": "10:00\u202fIST",
+              "n": 1,
+              "document_title": "oncall-handbook-v2"
+            },
+            {
+              "value": "09:30\u202fIST",
+              "n": 7,
+              "document_title": "fleet-weekly-2026-06-29"
+            }
+          ],
+          "resolved_by": 7
+        }
+      ],
+      "conflict_flagged": true,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1619,
+      "output_tokens": 912,
+      "cost_usd": null,
+      "retrieval_ms": 75.4,
+      "llm_ms": 2297.8,
+      "total_ms": 2380.0,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 1,
+      "faithfulness": 1,
+      "reason": "The system answer correctly identifies the original and updated times, accounts for the conflict and resolution, and all claims are fully supported by the cited excerpts.",
+      "judge_tokens": 957
+    },
+    {
+      "id": "g110",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Monday on-call swap time after July 6 2026?",
+      "gold_answer": "09:30 IST per the 2026-06-29 meeting decision effective 2026-07-06; the March docs conflicted (handbook 10:00, charter 09:30).",
+      "answer": "After 6\u202fJuly\u202f2026 the Monday on\u2011call handover (swap) takes place at\u202f09:30\u202fIST.",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "fleet-weekly-2026-06-29",
+        "oncall-handbook-v2"
+      ],
+      "cited_excerpts": [
+        "Fleet Weekly Sync: 2026-06-29 > Decisions\n\nDecision: on-call handover moves to Monday 09:30 IST starting 2026-07-06.",
+        "On-Call Handbook > Handover\n\nThe on-call handover takes place every Monday at 10:00 IST. The outgoing engineer walks the incoming engineer through:\n\n\u00b7 incidents and alerts from the past week,\n\n\u00b7 open follow-ups and Jira tickets,\n\n\u00b7 any risky deploys planned for the coming week,\n\n\u00b7 known flaky alerts and runbook updates.\n\nThe handover is held on a short video call and a summary is posted in #fleet-oncall."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [
+        {
+          "topic": "Monday on-call handover time",
+          "claims": [
+            {
+              "value": "09:30\u202fIST",
+              "n": 6,
+              "document_title": "fleet-weekly-2026-06-29"
+            },
+            {
+              "value": "10:00\u202fIST",
+              "n": 7,
+              "document_title": "oncall-handbook-v2"
+            }
+          ],
+          "resolved_by": 6
+        }
+      ],
+      "conflict_flagged": true,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1745,
+      "output_tokens": 580,
+      "cost_usd": null,
+      "retrieval_ms": 79.3,
+      "llm_ms": 1717.5,
+      "total_ms": 1803.5,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 1,
+      "faithfulness": 0.5,
+      "reason": "The system answer correctly identifies the time as 09:30 IST and mentions the conflict resolution, but the cited excerpt for the conflicting source (oncall-handbook-v2) is missing from the provided excerpts.",
+      "judge_tokens": 779
+    },
+    {
+      "id": "g120",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Fleet anchor day in office - remote policy vs team charter?",
+      "gold_answer": "Tuesday; both agree, no conflict.",
+      "answer": "The Fleet team's anchor day for being in the office is Tuesday, as stated in both the employee handbook and the Fleet team charter [1][8].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.5,
+      "cited_docs": [
+        "employee-handbook",
+        "fleet-team-charter"
+      ],
+      "cited_excerpts": [
+        "Acme Robotics Employee Handbook > 5. Where you work: remote and hybrid > The rules in brief\n\nEmployees may work remotely up to 3 days per week by default.\n\nFully-remote roles are allowed with VP approval.\n\nEach team has one anchor day when everyone is expected in the office. The Fleet team's anchor day is Tuesday and the Firmware team's anchor day is Wednesday.\n\nCore hours (11:00-16:00 IST) apply on office days and remote days alike.",
+        "Fleet Team Charter > Ways of working\n\n\u00b7 Trunk-based development; PRs reviewed within one business day (see branching-and-code-review).\n\n\u00b7 Weekly planning on Tuesday, our office anchor day, with a Friday demo.\n\n\u00b7 Deploys via the standard pipeline; we follow the quarter-end freeze.\n\n\u00b7 Decisions of lasting importance are written as ADRs (for example ADR-007 and ADR-012)."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": false,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1573,
+      "output_tokens": 225,
+      "cost_usd": null,
+      "retrieval_ms": 119.3,
+      "llm_ms": 842.9,
+      "total_ms": 970.5,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 1,
+      "faithfulness": 1,
+      "reason": "The system answer correctly identifies Tuesday as the Fleet team's anchor day, notes that both documents agree, and all facts are fully supported by the cited excerpts.",
+      "judge_tokens": 689
+    },
+    {
+      "id": "g132",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "What's the on-call allowance and rotation size - handbook v2 vs charter?",
+      "gold_answer": "\u20b98,000 per week with 6 engineers; both documents agree on these (their only disagreement is the handover time).",
+      "answer": "Handbook v2 specifies an on\u2011call allowance of\u202f\u00b78,000 per week [2], but the provided v2 documents do not state the rotation size. The Fleet Team Charter states an on\u2011call allowance of\u202f\u00b78,000 per week and a weekly rotation of 6 engineers [1].",
+      "abstained": true,
+      "abstain_reason": "model_abstained",
+      "must_abstain": false,
+      "abstain_correct": false,
+      "evidence_recall": 1.0,
+      "citation_precision": null,
+      "cited_docs": [],
+      "cited_excerpts": [],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": false,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1396,
+      "output_tokens": 637,
+      "cost_usd": null,
+      "retrieval_ms": 120.2,
+      "llm_ms": 1883.3,
+      "total_ms": 2009.7,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 0.5,
+      "faithfulness": null,
+      "reason": "The system answer is partially correct for correctness, but faithfulness must be null because no cited excerpts were provided.",
+      "judge_tokens": 542
+    },
+    {
+      "id": "g136",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Starter plan price per robot - one pager vs the pricing page?",
+      "gold_answer": "\u20b940,000 per robot per year; both documents agree, no conflict.",
+      "answer": "Both the one\u2011pager and the pricing page list the Starter plan price as \u20b940,000 per robot per year [1][2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "fleet-plans-one-pager",
+        "fleet-plans-and-pricing"
+      ],
+      "cited_excerpts": [
+        "Acme Fleet Plans: One-Pager\n\nOwner: Neha Bhatt\nLast updated: 2026-04-10\n\n| Plan | Robots | Price per robot per year |\n|---|---|---|\n| Starter | Up to 10 | \u20b940,000 |\n| Growth | Up to 100 | \u20b932,000 |\n| Enterprise | Unlimited | Custom |",
+        "Acme Fleet Plans and Pricing > Plans\n\n| Plan | Robots | Price |\n|---|---|---|\n| **Starter** | Up to **10** robots | **\u20b940,000 per robot per year** |\n| **Growth** | Up to **100** robots | **\u20b932,000 per robot per year** |\n| **Enterprise** | **Unlimited** | **Custom** pricing |\n\nPrices are per robot per year, billed annually in advance, and exclude GST."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": false,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1577,
+      "output_tokens": 205,
+      "cost_usd": null,
+      "retrieval_ms": 113.9,
+      "llm_ms": 948.7,
+      "total_ms": 1068.8,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 1,
+      "faithfulness": 1,
+      "reason": "The system answer correctly identifies the Starter plan price as \u20b940,000 per robot per year and notes that both documents agree, fully supported by the cited excerpts.",
+      "judge_tokens": 704
+    },
+    {
+      "id": "g148",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Do the Fleet docs agree on handover timing? Which time should I use today?",
+      "gold_answer": "The documents conflict: the on-call handbook (v2, March 2026) says handover is Monday 10:00 IST while the fleet team charter (March 2026) says Monday 09:30 IST. The 2026-06-29 meeting note resolves it: handover is Monday 09:30 IST from 2026-07-06.",
+      "answer": "The current handover time is Monday at 09:30\u202fIST; use 09:30\u202fIST today.",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "oncall-handbook-v2",
+        "fleet-weekly-2026-06-29",
+        "fleet-team-charter"
+      ],
+      "cited_excerpts": [
+        "On-Call Handbook > Handover\n\nThe on-call handover takes place every Monday at 10:00 IST. The outgoing engineer walks the incoming engineer through:\n\n\u00b7 incidents and alerts from the past week,\n\n\u00b7 open follow-ups and Jira tickets,\n\n\u00b7 any risky deploys planned for the coming week,\n\n\u00b7 known flaky alerts and runbook updates.\n\nThe handover is held on a short video call and a summary is posted in #fleet-oncall.",
+        "Fleet Weekly Sync: 2026-06-29 > Decisions\n\nDecision: on-call handover moves to Monday 09:30 IST starting 2026-07-06.",
+        "Fleet Team Charter > On-call\n\nThe team operates a weekly rotation with 6 engineers. The on-call handover is on Monday at 09:30 IST, led by the outgoing engineer. The on-call allowance is \u00b78,000 per week. The detail of expectations is in the on-call handbook."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [
+        {
+          "topic": "handful timing",
+          "claims": [
+            {
+              "value": "10:00\u202fIST",
+              "n": 1,
+              "document_title": "oncall-handbook-v2"
+            },
+            {
+              "value": "09:30\u202fIST",
+              "n": 6,
+              "document_title": "fleet-team-charter"
+            },
+            {
+              "value": "09:30\u202fIST starting 2026-07-06",
+              "n": 2,
+              "document_title": "fleet-weekly-2026-06-29"
+            }
+          ],
+          "resolved_by": 2
+        }
+      ],
+      "conflict_flagged": true,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1804,
+      "output_tokens": 625,
+      "cost_usd": null,
+      "retrieval_ms": 78.9,
+      "llm_ms": 1820.7,
+      "total_ms": 1907.3,
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "correctness": 0.5,
+      "faithfulness": 1,
+      "reason": "The system answer gives the current time as 09:30 without mentioning that the documents actually conflict prior to July 6, 2026, though it mentions the disagreement in the footer note.",
+      "judge_tokens": 905
+    }
+  ]
+}

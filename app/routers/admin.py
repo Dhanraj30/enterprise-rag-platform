@@ -55,7 +55,8 @@ async def stats(
                        percentile_cont(0.95) WITHIN GROUP (ORDER BY total_ms)    AS p95_ms,
                        percentile_cont(0.95) WITHIN GROUP (ORDER BY llm_ms)      AS llm_p95_ms,
                        coalesce(sum(dropped_citation_count), 0)                  AS dropped_citations,
-                       coalesce(avg(CASE WHEN cache_hit THEN 1 ELSE 0 END), 0)   AS cache_hit_rate
+                       coalesce(avg(CASE WHEN cache_hit THEN 1 ELSE 0 END), 0)   AS cache_hit_rate,
+                       count(*) FILTER (WHERE conflict_count > 0)                AS answers_with_conflicts
                   FROM query_logs
                  WHERE tenant_id = :t AND created_at >= now() - make_interval(hours => :hours)
                 """
@@ -91,6 +92,8 @@ async def stats(
             "llm_p95_ms": round(float(q.llm_p95_ms), 1) if q.llm_p95_ms is not None else None,
             "dropped_citations": int(q.dropped_citations),
             "cache_hit_rate": round(float(q.cache_hit_rate), 3),
+            # answers where the documents disagreed: each one points at documentation someone should reconcile
+            "answers_with_conflicts": int(q.answers_with_conflicts),
         },
         "llm_budget_today": {
             "tokens_used": await cache.tokens_used_today(tenant.tenant_id),

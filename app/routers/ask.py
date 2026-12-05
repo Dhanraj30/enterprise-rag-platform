@@ -13,7 +13,15 @@ from app.deps import DbSession
 from app.generation.service import BudgetExceeded, answer_question, log_cache_hit
 from app.llm import LLMError, LLMNotConfigured, LLMRateLimited, get_llm_provider
 from app.ratelimit import AskLimitedTenant
-from app.schemas import AskRequest, AskResponse, CitationOut, ContextTraceOut, ExcludedOut
+from app.schemas import (
+    AskRequest,
+    AskResponse,
+    CitationOut,
+    ConflictClaimOut,
+    ConflictOut,
+    ContextTraceOut,
+    ExcludedOut,
+)
 
 router = APIRouter(tags=["ask"])
 
@@ -82,10 +90,23 @@ async def ask(tenant: AskLimitedTenant, session: DbSession, body: AskRequest) ->
             for c in r.citations
         ],
         dropped_citations=r.dropped_citations,
+        conflicts=[
+            ConflictOut(
+                topic=k.topic,
+                claims=[
+                    ConflictClaimOut(value=c.value, n=c.n, document_title=c.document_title, content_date=c.content_date)
+                    for c in k.claims
+                ],
+                resolved_by=k.resolved_by,
+            )
+            for k in r.conflicts
+        ],
         context=ContextTraceOut(
             included=[e.n for e in r.context.included],
             included_titles=[
-                f"[{e.n}] {e.document_title}" + (f" › {e.section_path}" if e.section_path else "")
+                f"[{e.n}] {e.document_title}"
+                + (f" › {e.section_path}" if e.section_path else "")
+                + (" (corroboration)" if e.origin == "corroboration" else "")
                 for e in r.context.included
             ],
             excluded=[ExcludedOut(document_title=x.document_title, reason=x.reason) for x in r.context.excluded],

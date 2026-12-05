@@ -1,6 +1,6 @@
 """Pydantic response/request models: the API contract, separate from the ORM."""
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -103,6 +103,22 @@ class CitationOut(BaseModel):
     excerpt: str
 
 
+class ConflictClaimOut(BaseModel):
+    value: str
+    n: int  # evidence number; the same n appears in `citations`
+    document_title: str
+    content_date: date | None = None
+
+
+class ConflictOut(BaseModel):
+    """Sources that disagree, validated server-side (≥ 2 documents, values that differ). A UI shows this as a
+    "sources disagree" banner with links to both documents."""
+
+    topic: str
+    claims: list[ConflictClaimOut]
+    resolved_by: int | None  # evidence number of the source that explicitly replaces the others; None = unresolved
+
+
 class ExcludedOut(BaseModel):
     document_title: str
     reason: str
@@ -124,6 +140,7 @@ class AskResponse(BaseModel):
     confidence: str
     citations: list[CitationOut]
     dropped_citations: list[int]
+    conflicts: list[ConflictOut] = []  # default: cached answers from before this field existed still load
     context: ContextTraceOut | None
     provider: str | None
     model: str | None

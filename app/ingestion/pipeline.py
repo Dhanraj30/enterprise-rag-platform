@@ -18,6 +18,7 @@ from app import cache
 from app.config import get_settings
 from app.embeddings import EmbeddingProvider
 from app.ingestion.chunking import chunk_blocks
+from app.ingestion.metadata import extract_content_date
 from app.ingestion.parsers import parse
 from app.models import Chunk, DocumentStatus, DocumentVersion
 from app.storage import FileStorage
@@ -48,6 +49,8 @@ async def ingest_version(
     drafts = chunk_blocks(blocks, size=settings.chunk_size_tokens, overlap=settings.chunk_overlap_tokens)
     if not drafts:
         raise ValueError("document produced no text chunks")
+    found = extract_content_date("\n".join(b.text for b in blocks), document.title)
+    version.content_date, version.content_date_kind = found if found else (None, None)
 
     # 2. embeddings, batched, off the event loop (ONNX inference is CPU-bound and synchronous)
     vectors: list[list[float]] = []

@@ -35,6 +35,49 @@ def test_pdf_pages_become_blocks_with_page_numbers() -> None:
     assert "First page" in blocks[0].text and "Second page" in blocks[1].text
 
 
+def make_structured_pdf() -> bytes:
+    """Two pages: title 18 pt, sections 14 pt, body 10 pt, and a running footer on every page."""
+    content = [
+        [
+            ("Classification: Internal", 8),
+            ("Fleet Team Charter", 18),
+            ("Mission", 14),
+            ("We build and run the fleet platform for warehouse robots.", 10),
+            ("On-call", 14),
+            ("The on-call handover is on Monday at 09:30 IST.", 10),
+        ],
+        [
+            ("The allowance is 8,000 rupees per week.", 10),
+            ("Channels", 14),
+            ("Pages go to the fleet-oncall channel.", 10),
+        ],
+    ]
+    doc = pymupdf.open()
+    for page_no, items in enumerate(content, start=1):
+        page = doc.new_page()  # fill each page before creating the next (older Page objects are invalidated)
+        y = 72.0
+        for text, size in items:
+            page.insert_text((72, y), text, fontsize=size, fontname="helvetica-bold" if size > 10 else "helvetica")
+            y += size * 2.2
+        page.insert_text((72, 800), f"Acme Robotics internal page {page_no}", fontsize=8)
+    return doc.tobytes()
+
+
+def test_pdf_headings_from_font_size_become_section_paths() -> None:
+    blocks = parse_pdf(make_structured_pdf())
+    by_section = {b.section_path: b for b in blocks}
+    assert set(by_section) == {
+        "Fleet Team Charter > Mission",
+        "Fleet Team Charter > On-call",
+        "Fleet Team Charter > Channels",
+    }
+    oncall = by_section["Fleet Team Charter > On-call"]
+    # a section continues across the page break and cites the page it starts on
+    assert "09:30 IST" in oncall.text and "8,000 rupees" in oncall.text and oncall.page_number == 1
+    assert by_section["Fleet Team Charter > Channels"].page_number == 2
+    assert not any("page 1" in b.text or "page 2" in b.text for b in blocks)  # running footer removed
+
+
 def test_pdf_without_text_raises() -> None:
     doc = pymupdf.open()
     doc.new_page()  # blank page, no text layer: behaves like a scanned document
