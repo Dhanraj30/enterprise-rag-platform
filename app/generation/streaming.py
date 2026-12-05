@@ -11,12 +11,16 @@ or a half-validated citation, so `AnswerTextStreamer` turns raw pieces into disp
 Citation markers are validated *while streaming*: the evidence numbers are known before the LLM is called, so
 "[3]" is shown only if [3] was in the prompt. A possible marker ("[", "[1") is held back until it completes;
 an invalid one is dropped together with the space before it — the same rule `strip_invalid_markers` applies
-to the final answer. The streamed text is still provisional: the `final` event carries the validated answer, and
-if validation turns the answer into an abstention the client replaces what it showed.
+to the final answer. Links get the same treatment (guard.LinkGuard: images, and URLs / emails that no clean passage
+contains, are held back and removed; the stream runs one word behind so an address is never shown half-checked).
+The streamed text is still provisional: the `final` event carries the validated answer, and if validation turns
+the answer into an abstention the client replaces what it showed.
 """
 
 import json
 import re
+
+from app.generation.guard import LinkGuard
 
 _ANSWER_KEY = re.compile(r'"answer"\s*:\s*"')
 _MARKER = re.compile(r"(\s*)\[(\d{1,3})\]")
@@ -26,8 +30,9 @@ _SIMPLE_ESCAPES = {"n": "\n", "t": "\t", "r": "", "b": "", "f": "", '"': '"', "\
 
 
 class AnswerTextStreamer:
-    def __init__(self, valid_citations: set[int]) -> None:
+    def __init__(self, valid_citations: set[int], allowed_contacts: set[str] | None = None) -> None:
         self.valid = valid_citations
+        self.links = LinkGuard(allowed_contacts or set())  # images / unknown URLs + emails never reach the screen
         self.dropped: list[int] = []
         self._state = "seek"  # seek | string | done
         self._seek_buf = ""
@@ -51,12 +56,12 @@ class AnswerTextStreamer:
         if self._state != "string":
             return ""
         decoded = self._decode(raw)
-        return self._filter(decoded, final=self._state == "done")
+        done = self._state == "done"
+        return self.links.feed(self._filter(decoded, final=done), final=done)
 
     def flush(self) -> str:
         """End of stream: release anything held back (an unfinished "[12" is plain text after all)."""
-        out = self._filter("", final=True)
-        return out
+        return self.links.feed(self._filter("", final=True), final=True)
 
     # --- JSON string decoding -----------------------------------------------------------------------------
     def _decode(self, raw: str) -> str:

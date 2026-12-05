@@ -37,6 +37,7 @@ from app.generation.service import (
     AnswerResult,
     BudgetExceeded,
     abandon_answer,
+    allowed_contacts,
     answer_question,
     check_budget,
     finish_answer,
@@ -139,6 +140,8 @@ def to_response(r: AnswerResult) -> AskResponse:
             for c in r.citations
         ],
         dropped_citations=r.dropped_citations,
+        flagged_evidence=r.flagged_evidence,
+        removed_links=r.removed_links,
         conflicts=[
             ConflictOut(
                 topic=k.topic,
@@ -250,7 +253,7 @@ async def ask_stream(tenant: AskLimitedTenant, session: DbSession, body: AskRequ
     await session.close()
 
     valid = {e.n for e in prep.trace.included}
-    streamer = AnswerTextStreamer(valid)
+    streamer = AnswerTextStreamer(valid, allowed_contacts(prep.trace))
     t_llm = time.perf_counter()
 
     async def events():

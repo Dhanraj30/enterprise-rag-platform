@@ -73,7 +73,8 @@ def test_streamer_decodes_unicode_escapes_and_surrogate_pairs_across_pieces() ->
 def test_streamer_drops_invalid_markers_and_never_shows_half_a_marker() -> None:
     s = AnswerTextStreamer({1, 2})
     shown = [s.feed('{"answer": "24 days [1'), s.feed("] and 8 days [7"), s.feed("]. See [2]"), s.feed('."}')]
-    assert shown[0] == "24 days"  # " [1" is held until it is known to be a valid marker
+    # " [1" is held until it is known to be a valid marker; "days" until the word ends (it could become an email)
+    assert shown[0] == "24 "
     assert "[7" not in "".join(shown)
     assert "".join(shown) + s.flush() == "24 days [1] and 8 days. See [2]."
     assert s.dropped == [7]

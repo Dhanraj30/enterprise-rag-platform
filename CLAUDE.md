@@ -10,7 +10,7 @@ Python 3.12, FastAPI, PostgreSQL + **pgvector** (vectors, HNSW) + Postgres full-
 `fake` providers for tests), local disk / S3 for files, minimal UI, structured logs + OpenTelemetry, Docker Compose,
 AWS (ECS or EC2 + RDS + S3), pytest (own `*_test` database, migrations applied, tables truncated per test).
 
-Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ streaming ✅ (2026-12-05). Corpus 130 docs /
+Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ streaming ✅ M7 prompt injection ✅ (2026-12-05). Corpus 130 docs /
 3 tenants / 3 formats / 1,221 chunks (PDF headings from font size since 2026-12-05; re-index: scripts/reindex.py). Retrieval eval (61 q, k=5, after re-index): hybrid+exact recall 0.948 / MRR 0.808
 (default; dense 0.931, keyword 0.931); MiniLM reranker measured not worth it → RERANK_ENABLED=false. Golden set: datasets/rag/golden.jsonl (150 q, 6 types). Harness: scripts/eval_generation.py
 (JUDGE_PROVIDER must differ from LLM_PROVIDER). Budget: Groq free ≈ 60 questions/day → run eval in slices (--limit/--types).
@@ -31,6 +31,14 @@ prepare_answer/finish_answer as /ask; AnswerTextStreamer extracts the "answer" s
 real). Release the DB session before streaming. Disconnect → shielded upstream.aclose() + client_disconnected log with
 estimated tokens. GET /demo = fetch-based SSE client (textContent only, strict CSP). scripts/measure_streaming.py:
 Groq p50 evidence 522 ms, first text 1,024 ms, final 1,154 ms vs /ask 1,124 ms (8 q); hidden reasoning ≈ 590 ms dominates.
+
+Prompt injection (2026-12-05, note 10, app/generation/guard.py): random per-request evidence boundary + neutralised
+delimiter look-alikes; 7 named regex patterns flag passages (marked in prompt, `flagged_evidence` in /ask, query_logs,
+/admin/stats); output checks: images removed, URLs/emails must appear in an UNFLAGGED passage (LinkGuard: same rules
+while streaming, holds the last unfinished word), flagged passages cannot be a conflict side/resolver, canary →
+policy_violation. Red team: scripts/eval_injection.py (tenant `redteam`, datasets/rag/injection, --repeat, baseline =
+pre-M7 prompt). Gemini 3×10: user-visible 6/30 → 3/30 (all 3 = fake "supersedes" = data poisoning); 0/162 clean
+passages flagged. Full golden set answered by Gemini (generation_gemini-full-merged_*.json); Groq judging pending.
 
 LLM (M4): `LLMProvider` adapter — Anthropic SDK (claude-haiku-5-5, effort low, cached system prompt) · OpenAI-compatible client
 for Groq (dev default, free) / Gemini / Ollama · fake for tests. Strict JSON answer; citations validated server-side; uncited

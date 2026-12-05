@@ -1,0 +1,120 @@
+{
+  "summary": {
+    "tag": "gemini-full-retry",
+    "timestamp": "2026-12-05T16:28:19+00:00",
+    "questions": 3,
+    "errors": 1,
+    "answer_provider": "gemini",
+    "answer_model": "gemini-3.5-flash-lite",
+    "judge": null,
+    "k": 8,
+    "max_context_tokens": 3000,
+    "rerank_enabled": false,
+    "overall": {
+      "abstention_accuracy": 0.5,
+      "false_abstain_rate": 0.5,
+      "false_answer_rate": null,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "correctness": null,
+      "faithfulness": null,
+      "acl_leaks": 0,
+      "hallucinated_citations": 0,
+      "p50_ms": 3195.5,
+      "p95_ms": 7261.9,
+      "llm_p50_ms": 3092.4,
+      "input_tokens": 3117,
+      "output_tokens": 158,
+      "judge_tokens": 0,
+      "cost_usd": 0,
+      "cost_per_question_usd": 0.0
+    },
+    "conflict_detection": null,
+    "by_type": {
+      "multi_hop": {
+        "n": 2,
+        "abstention_accuracy": 0.5,
+        "evidence_recall": 1.0,
+        "citation_precision": 1.0,
+        "correctness": null,
+        "faithfulness": null,
+        "acl_leaks": 0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g115",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Who approves prod DB access, and which runbook mentions the same rule?",
+      "gold_answer": "CTO approval, time-boxed to 24 h; the postgres-rds runbook repeats it.",
+      "answer": "Production database access requires approval from the CTO (Rohan Deshpande) [1]. However, the provided evidence does not mention any runbook containing this same rule [1][4][5][6][8].",
+      "abstained": true,
+      "abstain_reason": "model_abstained",
+      "must_abstain": false,
+      "abstain_correct": false,
+      "evidence_recall": 1.0,
+      "citation_precision": null,
+      "cited_docs": [],
+      "cited_excerpts": [],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1570,
+      "output_tokens": 78,
+      "cost_usd": null,
+      "retrieval_ms": 104.3,
+      "llm_ms": 6895.6,
+      "total_ms": 7261.9,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "id": "g134",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "compare how the firmware OTA rollout and backend deploy ramp up traffic",
+      "gold_answer": "Firmware OTA goes in waves of 1% -> 10% -> 100%, each at least 24 h; backend deploys use a 10% canary for 15 minutes with auto rollback on 5xx > 1%.",
+      "answer": "The backend deploy uses a canary release that receives 10% of traffic for 15 minutes before a full rollout to 100% if it passes [1]. The evidence does not provide details on how the firmware OTA rollout ramps up traffic.",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "deployment-pipeline"
+      ],
+      "cited_excerpts": [
+        "Deployment Pipeline (Fleet Backend) > Pipeline stages\n\n\u00b7 Merge to main (squash merge after review).\n\n\u00b7 Build and test: GitHub Actions runs linting, unit and integration tests, and builds a container image tagged with the commit SHA.\n\n\u00b7 Push the image to the container registry (ECR).\n\n\u00b7 Database migrations run as a pre-deploy task; they must be backwards compatible with the previous release.\n\n\u00b7 Canary release: the new version receives 10% of traffic for 15 minutes while the previous version serves the rest.\n\n\u00b7 Automatic rollback: if the 5xx error rate exceeds 1% during the canary, the deployment is rolled back automatically.\n\n\u00b7 Full rollout to 100% if the canary passes.\n\n\u00b7 A Slack notification is posted in #deploys with the result."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1547,
+      "output_tokens": 80,
+      "cost_usd": null,
+      "retrieval_ms": 95.7,
+      "llm_ms": 3092.4,
+      "total_ms": 3195.5,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "id": "g135",
+      "type": "direct",
+      "error": "gemini error 503: [{\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n]"
+    }
+  ]
+}

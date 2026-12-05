@@ -33,6 +33,7 @@ from app.auth import TenantContext
 from app.config import get_settings
 from app.embeddings import get_embedding_provider
 from app.generation.context import ContextTrace, assemble, render_evidence
+from app.generation.guard import contacts_in, leaks_instructions, new_boundary, sanitize_links, scan_injection
 from app.generation.prompts import SYSTEM_PROMPT, build_user_prompt
 from app.llm import LLMError, LLMProvider, LLMResult, estimate_cost_usd
 from app.models import QueryLog
@@ -110,6 +111,8 @@ class AnswerResult:
     timings: dict[str, float] = field(default_factory=dict)
     conflicts: list[Conflict] = field(default_factory=list)
     dropped_conflicts: int = 0
+    flagged_evidence: list[int] = field(default_factory=list)  # evidence numbers with instruction-like text (note 10)
+    removed_links: int = 0  # images / URLs not in the evidence, removed from the answer
 
 
 def parse_model_json(text: str) -> dict | None:
@@ -179,6 +182,11 @@ def value_key(value: str) -> tuple:
     return ("w", *sorted(set(_ALNUM.findall(value.lower())) - _FILLER))
 
 
+def allowed_contacts(trace: ContextTrace) -> set[str]:
+    """URLs / emails an answer may contain: those quoted in evidence that was NOT flagged as instruction-like."""
+    return contacts_in([e.text for e in trace.included if not e.flags])
+
+
 def validate_conflicts(raw: object, trace: ContextTrace) -> tuple[list[Conflict], int]:
     """Keep only conflicts the server can check. Returns (kept, number dropped)."""
     if not isinstance(raw, list):
@@ -203,6 +211,8 @@ def validate_conflicts(raw: object, trace: ContextTrace) -> tuple[list[Conflict]
             value = str(c.get("value") or "").strip()
             if e is None or not value or n in seen:
                 continue  # cites evidence the model never saw, or says nothing
+            if e.flags:
+                continue  # a passage that tries to instruct the model cannot be a side of "sources disagree" (note 10)
             seen.add(n)
             claims.append(ConflictClaim(value[:300], n, e.document_id, e.document_title, e.content_date))
         differs = len({value_key(c.value) for c in claims}) >= 2
@@ -218,7 +228,7 @@ def validate_conflicts(raw: object, trace: ContextTrace) -> tuple[list[Conflict]
             Conflict(
                 topic=str(item.get("topic") or "")[:200],
                 claims=claims,
-                resolved_by=rb if rb in by_n else None,
+                resolved_by=rb if rb in by_n and not by_n[rb].flags else None,
             )
         )
     return kept, dropped
@@ -317,12 +327,14 @@ async def prepare_answer(
         max_per_document=s.max_chunks_per_document,
         corroborating=corr.added if corr else None,
     )
+    for e in trace.included:  # prompt-injection detection: mark it in the prompt, report it, count it (note 10)
+        e.flags = scan_injection(e.text)
     today = datetime.now(UTC).date().isoformat()
     return PreparedAnswer(
         question=question,
         mode=mode,
         trace=trace,
-        user_prompt=build_user_prompt(question, render_evidence(trace), today),
+        user_prompt=build_user_prompt(question, render_evidence(trace), today, new_boundary()),
         retrieval_ms=retrieval_ms,
         hits_considered=len(res.hits),
         best_score=best,
@@ -369,13 +381,25 @@ async def finish_answer(
     # sources behind a reported conflict are sources of the answer: the reader must be able to open both
     conflict_cites = [c.n for k in conflicts for c in k.claims] + [k.resolved_by for k in conflicts if k.resolved_by]
     citations, dropped = validate_citations(list(raw_cites) + conflict_cites, answer_text, trace)
+    # What the user may see of the model's text: no citation that leads nowhere, no image, no URL or email that a
+    # clean passage does not contain. The streaming path applies the same rules piece by piece (streaming.py).
+    answer_text = strip_invalid_markers(answer_text, {e.n for e in trace.included})
+    allowed = allowed_contacts(trace)
+    answer_text, removed_links = sanitize_links(answer_text, allowed)
+    for k in conflicts:  # conflict claims are shown to the user too
+        k.topic, n = sanitize_links(k.topic, allowed)
+        removed_links += n
+        for c in k.claims:
+            c.value, n = sanitize_links(c.value, allowed)
+            removed_links += n
+    if leaks_instructions(llm_result.text):  # the model was steered into dumping its rules: distrust the whole answer
+        abstain, abstain_reason, confidence = True, "policy_violation", "low"
+        answer_text = "I can't answer this: the response did not pass a safety check."
     if not abstain and not citations:
         abstain, abstain_reason, confidence = True, "unsupported_answer", "low"
         answer_text = "I could not produce an answer supported by the available evidence."
     if abstain:
         citations, conflicts = [], []  # an abstention carries no citations and no conflicts
-    else:
-        answer_text = strip_invalid_markers(answer_text, {e.n for e in trace.included})
 
     result = AnswerResult(
         question=prep.question,
@@ -401,6 +425,8 @@ async def finish_answer(
         corroboration=prep.corroboration,
         conflicts=conflicts,
         dropped_conflicts=dropped_conflicts,
+        flagged_evidence=[e.n for e in trace.included if e.flags],
+        removed_links=removed_links,
     )
     await log_query(session, tenant, result, prep.mode)
     return result
@@ -486,6 +512,8 @@ async def log_query(session: AsyncSession, tenant: TenantContext, r: AnswerResul
             citation_count=len(r.citations),
             dropped_citation_count=len(r.dropped_citations),
             conflict_count=len(r.conflicts),
+            flagged_evidence_count=len(r.flagged_evidence),
+            removed_link_count=r.removed_links,
             hits_considered=r.hits_considered,
             best_score=r.best_score,
             llm_provider=r.provider,
@@ -516,6 +544,8 @@ async def log_cache_hit(
             citation_count=len(payload.get("citations") or []),
             dropped_citation_count=len(payload.get("dropped_citations") or []),
             conflict_count=len(payload.get("conflicts") or []),
+            flagged_evidence_count=len(payload.get("flagged_evidence") or []),
+            removed_link_count=payload.get("removed_links") or 0,
             llm_provider=payload.get("provider"),
             llm_model=payload.get("model"),
             input_tokens=0,

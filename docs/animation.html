@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ContextIQ — how the RAG platform works</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --cyan:#22d3ee; --green:#34d399; --amber:#fbbf24; --red:#f87171; --violet:#a78bfa; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font-family: ui-sans-serif, -apple-system, "Segoe UI", Inter, Roboto, sans-serif; }
+  .wrap { max-width:1040px; margin:0 auto; padding:16px; }
+  header { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
+  header h1 { font-size:18px; margin:0; font-weight:600; letter-spacing:.2px; }
+  header .sub { color:var(--muted); font-size:13px; }
+  canvas { width:100%; display:block; border-radius:12px; background:#0b1222; box-shadow:0 0 0 1px #1e293b inset; }
+  .stages { display:flex; gap:6px; margin:12px 0 8px; flex-wrap:wrap; }
+  .stages button { flex:1 1 120px; background:var(--panel); color:var(--muted); border:1px solid #334155; border-radius:8px; padding:8px 10px; font-size:12px; cursor:pointer; text-align:left; line-height:1.25; }
+  .stages button.active { color:var(--text); border-color:var(--cyan); box-shadow:0 0 0 1px var(--cyan) inset; }
+  .stages button b { display:block; font-size:11px; color:var(--cyan); font-weight:600; margin-bottom:2px; }
+  .caption { background:var(--panel); border-radius:10px; padding:12px 14px; min-height:84px; }
+  .caption .what { font-size:15px; line-height:1.45; }
+  .caption .how { color:var(--muted); font-size:12.5px; margin-top:6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .caption.broken { box-shadow:0 0 0 1px var(--red) inset; }
+  .points { background:#111a2e; border:1px solid #243044; border-radius:10px; margin-top:10px; padding:8px 14px; }
+  .points summary { cursor:pointer; color:var(--muted); font-size:12.5px; }
+  .points ul { margin:8px 0 4px; padding-left:18px; }
+  .points li { font-size:13px; line-height:1.5; margin:5px 0; }
+  .points li b { color:var(--cyan); font-weight:600; }
+  .points li code { font-family: ui-monospace, Menlo, monospace; font-size:12px; color:#c7d2fe; background:#0b1222; padding:0 4px; border-radius:4px; }
+  .points li.n b { color:var(--green); }
+  .points li.t b { color:var(--amber); }
+  .points li.q b { color:var(--violet); }
+  .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .controls button { background:#0b1222; color:var(--text); border:1px solid #334155; border-radius:8px; padding:8px 12px; font-size:13px; cursor:pointer; }
+  .controls button:hover { border-color:var(--cyan); }
+  .controls button.break { border-color:#7f1d1d; color:#fecaca; }
+  .controls button.break:hover, .controls button.break.on { background:#7f1d1d; border-color:var(--red); color:#fff; }
+  .controls label { color:var(--muted); font-size:12px; display:flex; align-items:center; gap:6px; }
+  .controls input[type=range] { width:120px; accent-color:var(--cyan); }
+  .progress { height:4px; background:#1e293b; border-radius:2px; margin-top:10px; overflow:hidden; }
+  .progress div { height:100%; background:var(--cyan); width:0%; }
+  .keys { color:#64748b; font-size:11.5px; margin-top:8px; }
+  kbd { background:#1e293b; border:1px solid #334155; border-radius:4px; padding:0 5px; font-family: ui-monospace, monospace; font-size:11px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ContextIQ — how the RAG platform works (Milestones 1–7 + conflicts + streaming)</h1>
+    <div class="sub">architecture → ingestion → retrieval → ACL → answer → Redis → evaluation → conflicting sources → streaming</div>
+  </header>
+  <canvas id="c" width="1000" height="560"></canvas>
+  <div class="progress"><div id="bar"></div></div>
+  <div class="stages" id="stages"></div>
+  <div class="caption" id="caption"><div class="what" id="what"></div><div class="how" id="how"></div></div>
+  <details class="points" id="pointsWrap" open>
+    <summary>What matters in this stage — concept · how we built it · numbers · trade-off · interview answer</summary>
+    <ul id="points"></ul>
+  </details>
+  <div class="controls">
+    <button id="play">▶ Play</button>
+    <button id="back">◀ Step</button>
+    <button id="fwd">Step ▶</button>
+    <label>speed <input id="speed" type="range" min="0.25" max="3" step="0.25" value="1"><span id="speedv">1×</span></label>
+    <button id="break" class="break">⚡ Breaking point</button>
+    <button id="restart">↺ Restart stage</button>
+  </div>
+  <div class="keys"><kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> stage · <kbd>B</kbd> breaking point · <kbd>R</kbd> restart · <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> jump</div>
+</div>
+
+<script>
+(() => {
+"use strict";
+// ---------- setup / HiDPI ----------
+const W = 1000, H = 560;
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+function fit() {
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = canvas.clientWidth, cssH = cssW * H / W;
+  canvas.style.height = cssH + "px";
+  canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+}
+window.addEventListener("resize", fit); fit();
+
+const C = { bg:"#0b1222", panel:"#1e293b", panel2:"#243044", text:"#e2e8f0", muted:"#94a3b8", dim:"#475569",
+  cyan:"#22d3ee", green:"#34d399", amber:"#fbbf24", red:"#f87171", violet:"#a78bfa", blue:"#60a5fa", pink:"#f472b6" };
+
+// ---------- drawing helpers ----------
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const phase = (t,a,b) => clamp((t-a)/(b-a), 0, 1);
+const ease = u => u < .5 ? 2*u*u : -1 + (4-2*u)*u;
+const lerp = (a,b,u) => a + (b-a)*u;
+let NOW = 0;
+const pulse = (speed=3) => 0.5 + 0.5*Math.sin(NOW*speed);
+
+function rr(x,y,w,h,r) { ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function box(x,y,w,h,o={}) {
+  const {fill=C.panel, stroke="#334155", label, sub, glow, dash, r=10, lw=1.5, labelColor=C.text, size=14, alpha=1} = o;
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 14 + 8*pulse(); }
+  rr(x,y,w,h,r); ctx.fillStyle = fill; ctx.fill(); ctx.shadowBlur = 0;
+  if (dash) ctx.setLineDash(dash);
+  ctx.lineWidth = lw; ctx.strokeStyle = glow || stroke; ctx.stroke(); ctx.setLineDash([]);
+  if (label) text(label, x+w/2, y + (sub ? h/2-8 : h/2), {size, color:labelColor, align:"center", bold:true});
+  if (sub) text(sub, x+w/2, y+h/2+10, {size:11.5, color:C.muted, align:"center"});
+  ctx.restore();
+}
+function text(s,x,y,o={}) {
+  const {size=13, color=C.text, align="left", bold=false, mono=false, alpha=1, base="middle"} = o;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base;
+  ctx.font = `${bold?"600 ":""}${size}px ${mono ? "ui-monospace, Menlo, monospace" : "ui-sans-serif, -apple-system, Segoe UI, Inter, sans-serif"}`;
+  ctx.fillText(s, x, y); ctx.restore();
+}
+// flow: faint full path + bright segment to p + packet dot at p
+function flow(x1,y1,x2,y2,p,color,o={}) {
+  const {label, width=2, faint=true, packet=true, offset=0} = o;
+  ctx.save();
+  if (faint) { ctx.strokeStyle = "#334155"; ctx.lineWidth = 1.2; ctx.setLineDash([4,5]); ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.setLineDash([]); }
+  if (p > 0) {
+    const xe = lerp(x1,x2,p), ye = lerp(y1,y2,p);
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(xe,ye); ctx.stroke();
+    if (p >= 1) { // arrowhead
+      const a = Math.atan2(y2-y1, x2-x1); ctx.fillStyle = color; ctx.beginPath();
+      ctx.moveTo(x2,y2); ctx.lineTo(x2-10*Math.cos(a-.4), y2-10*Math.sin(a-.4)); ctx.lineTo(x2-10*Math.cos(a+.4), y2-10*Math.sin(a+.4)); ctx.closePath(); ctx.fill();
+    } else if (packet) { ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(xe,ye,5,0,7); ctx.fill(); }
+    if (label && p > .15) { const mx=(x1+x2)/2, my=(y1+y2)/2+offset; text(label, mx, my-10, {size:11, color, align:"center", mono:true}); }
+  }
+  ctx.restore();
+}
+function lock(x,y,s=10,color=C.red) { ctx.save(); ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y-s*.35,s*.4,Math.PI,0); ctx.stroke(); rr(x-s*.6,y-s*.3,s*1.2,s*.9,2); ctx.fill(); ctx.restore(); }
+function cross(x,y,s=10,color=C.red) { ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x-s,y-s); ctx.lineTo(x+s,y+s); ctx.moveTo(x+s,y-s); ctx.lineTo(x-s,y+s); ctx.stroke(); ctx.restore(); }
+function check(x,y,s=8,color=C.green) { ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x-s,y); ctx.lineTo(x-s/3,y+s*.8); ctx.lineTo(x+s,y-s*.7); ctx.stroke(); ctx.restore(); }
+function badge(s,x,y,color) { ctx.save(); ctx.font="600 11px ui-monospace, Menlo, monospace"; const w = ctx.measureText(s).width+16; rr(x,y-11,w,22,11); ctx.fillStyle="#0b1222"; ctx.fill(); ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke(); ctx.restore(); text(s,x+8,y,{size:11,color,mono:true,bold:true}); return w; }
+function mulberry(seed){ return () => { seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+
+// ====================================================================
+// STAGE 1 — system design
+// ====================================================================
+const s1 = {
+  title: "System design", short: "1 · Architecture", duration: 16,
+  breakLabel: "⚡ Add a separate vector DB",
+  captions: [
+    [0,   "Four containers: API, worker, Postgres, Redis. The client presents an API key; the API derives the tenant and role from it — never from the request body."],
+    [.15, "Write path: the API hashes the file, stores the bytes, inserts rows (document, version, job) and returns 201 immediately. Nothing slow happens in the request."],
+    [.33, "The worker claims the job from Postgres (it is the queue), parses, chunks, embeds with a local ONNX model and writes chunks + vectors in one transaction — then bumps the tenant's corpus version in Redis."],
+    [.6,  "Read path: /ask first checks the Redis answer cache. On a miss: embed the query, run dense + keyword + exact-identifier search in SQL (tenant + ACL filter inside the query)…"],
+    [.81, "…assemble evidence under a token budget, ask the LLM for strict JSON, validate every citation on the server, store the result in Redis, and return the answer — or an honest abstention."],
+  ],
+  brokenCaptions: [
+    [0,  "Breaking point: what if vectors lived in a separate vector database (Qdrant) as the original spec suggested?"],
+    [.3, "Every write now goes to two systems. The upsert to Qdrant can fail after Postgres committed — or vice versa — and nothing ties them together."],
+    [.55,"Delete a document: the Postgres row is gone, but if the Qdrant delete fails (or lags), its vectors are still retrievable. Stale evidence with no owner."],
+    [.8, "This is why we chose pgvector for the MVP: correctness (transactional deletes, isolation in SQL) over raw scale we do not need yet. Qdrant stays an option behind a VectorStore interface."],
+  ],
+  how: "app/main.py · app/db.py · app/cache.py · app/llm.py · docker-compose.yml (db, redis, api, worker) · notes 00, 04, 07",
+  points: [
+    "<b>Four containers.</b> <code>api</code> (FastAPI, async) answers requests in milliseconds; <code>worker</code> does slow CPU work (parsing, embedding); <code>db</code> is PostgreSQL 17 + pgvector — the source of truth <em>and</em> the job queue; <code>redis</code> holds short-lived shared state (answer cache, rate limits, token budgets). api and worker are the <em>same Docker image</em> with a different command.",
+    "<b>Tenant comes from the credential, never the body.</b> <code>X-API-Key → sha256 → api_keys.key_hash → tenant_id, role</code>. Every table that holds tenant data has a <code>tenant_id</code> column and every query filters on it. Another tenant's document is a <em>404</em>, not a 403 — we don't confirm it exists.",
+    "<b>pgvector instead of a separate vector DB (decision 2026-11-28).</b> Vectors, chunks, ACL metadata and the job queue share transactions: deleting a document cascades to its chunks atomically, and tenant isolation is a <code>WHERE</code> clause. A dedicated vector DB means two systems to keep consistent. Kept behind a <code>VectorStore</code> interface for later.",
+    "<b>Local models, no API keys, for retrieval.</b> <code>fastembed</code> runs ONNX models on CPU: <code>BAAI/bge-small-en-v1.5</code> (384-d embeddings) and a MiniLM cross-encoder (reranker, measured and switched off by default). Tests use deterministic <code>fake</code> providers.",
+    "<b>LLM behind one interface.</b> <code>LLMProvider</code>: Groq <code>gpt-oss-120b</code> answers (free tier), Gemini <code>3.5-flash-lite</code> judges the evals, Claude Haiku 5.5 and Ollama plug into the same adapter. Strict JSON is parsed by <em>our</em> code, so providers are interchangeable. Stage 6 shows the answer path.",
+    "<b>Redis — shared, short-lived state (note 07).</b> Answer cache keyed by <code>tenant + ACL scope + corpus version</code>; a content change bumps <code>cv:{tenant}</code> so every older answer becomes unreachable instantly. Also token-bucket rate limits shared across replicas (atomic Lua) and a per-tenant daily token budget. <b class='n'>Measured:</b> hit 5.6 ms vs miss 1,022 ms, 0 tokens. Fails open: Redis down → slower, never wrong. The job queue stays in Postgres on purpose. Stage 7 shows it.",
+    "<b>Lifespan + pool.</b> One async engine per process (<code>pool_pre_ping=True</code> survives DB restarts), one session per request via a <code>yield</code> dependency. <code>/health</code> = liveness; <code>/ready</code> = DB, pgvector, schema at migration head, LLM configured, queue depth, Redis ok/degraded.",
+    "<b class='t'>Trade-off:</b> pgvector's filtered HNSW search degrades at tens of millions of vectors and has no native sparse vectors. The demo has 1,221 chunks; the design note names the threshold at which Qdrant would be worth its operational cost.",
+    "<b class='q'>Interview:</b> “Why one database?” → correctness first: transactional deletes and isolation in SQL; scale is a measured, future problem with a planned escape hatch. “Why Redis then?” → for state that must be shared and fast but can be lost: cache, limits, budgets — never for data or jobs.",
+  ],
+  draw(t, broken) {
+    const cl={x:60,y:240,w:160,h:80}, api={x:300,y:240,w:180,h:80}, pg={x:600,y:90,w:320,h:150}, wk={x:600,y:330,w:320,h:80}, st={x:300,y:400,w:180,h:70}, md={x:600,y:450,w:320,h:50};
+    const rd={x:300,y:100,w:180,h:70}, llm={x:60,y:410,w:160,h:80};
+    // boxes
+    box(cl.x,cl.y,cl.w,cl.h,{label:"Employee / Admin", sub:"X-API-Key: ciq_…"});
+    box(api.x,api.y,api.w,api.h,{label:"FastAPI API", sub:"auth · documents · ask", glow: (t>0&&t<.33)||(t>.6)?C.cyan:null});
+    box(rd.x,rd.y,rd.w,rd.h,{label:"Redis 7", sub:"cache · limits · budgets", fill:"#2a1620", glow:(t>.56&&t<.6)||(t>.64&&t<.68)||(t>.9&&t<.94)?C.red:null, stroke:"#7f1d1d"});
+    box(llm.x,llm.y,llm.w,llm.h,{label:"LLM provider", sub:"Groq · Gemini · Claude", glow:t>.81&&t<.9?C.pink:null});
+    box(pg.x,pg.y,pg.w,pg.h,{label:"", glow:(t>.15&&t<.56)||(t>.72&&t<.81)?C.green:null});
+    text("PostgreSQL 17 + pgvector", pg.x+pg.w/2, pg.y+18, {size:14, bold:true, align:"center"});
+    const rows=["tenants · api_keys · documents · document_versions","chunks(text, embedding vector(384), tsv, tenant_id)","ingestion_jobs — the queue (FOR UPDATE SKIP LOCKED)"];
+    rows.forEach((r,i)=>{ const on = (i===2&&t>.33&&t<.5)||(i===1&&((t>.45&&t<.56)||(t>.72&&t<.81))); text(r, pg.x+14, pg.y+48+i*30, {size:11.5, mono:true, color: on?C.text:C.muted}); if(on){ctx.fillStyle=C.green; ctx.beginPath(); ctx.arc(pg.x+6,pg.y+48+i*30,2.5,0,7); ctx.fill();} });
+    box(wk.x,wk.y,wk.w,wk.h,{label:"Worker ×N", sub:"claim → parse → chunk → embed → store", glow:t>.33&&t<.6?C.amber:null});
+    box(st.x,st.y,st.w,st.h,{label:"Files", sub:"local disk now · S3 later", glow:t>.2&&t<.33?C.violet:null});
+    box(md.x,md.y,md.w,md.h,{label:"fastembed (local ONNX): bge-small 384-d embeddings", size:11.5, dash:[4,4], glow:(t>.42&&t<.5)||(t>.68&&t<.72)?C.pink:null});
+    // write path
+    flow(cl.x+cl.w, cl.y+30, api.x, api.y+30, phase(t,0,.15), C.cyan, {label:"POST /documents"});
+    flow(api.x+api.w, api.y+20, pg.x, pg.y+60, phase(t,.15,.3), C.green, {label:"rows + job"});
+    flow(api.x+api.w/2, api.y+api.h, st.x+st.w/2, st.y, phase(t,.2,.33), C.violet, {label:"bytes"});
+    // worker
+    flow(wk.x+120, wk.y, pg.x+120, pg.y+pg.h, phase(t,.33,.42), C.amber, {label:"claim job"});
+    flow(wk.x+200, wk.y+wk.h, md.x+200, md.y, phase(t,.42,.5), C.pink, {label:"embed"});
+    flow(wk.x+260, wk.y, pg.x+260, pg.y+pg.h, phase(t,.5,.56), C.green, {label:"chunks + vectors"});
+    flow(wk.x, wk.y+10, rd.x+rd.w, rd.y+rd.h-10, phase(t,.56,.6), C.red, {label:"INCR cv:{tenant}", offset:-6});
+    // read path: /ask
+    flow(cl.x+cl.w, cl.y+55, api.x, api.y+55, phase(t,.6,.64), C.cyan, {label:"POST /ask"});
+    flow(api.x+40, api.y, rd.x+40, rd.y+rd.h, phase(t,.64,.68), C.red, {label:"GET → miss"});
+    flow(api.x+api.w/2+40, api.y+api.h, md.x, md.y+20, phase(t,.68,.72), C.pink, {label:"embed query", offset:30});
+    flow(api.x+api.w, api.y+60, pg.x, pg.y+120, phase(t,.72,.77), C.blue, {label:"dense + keyword + exact", offset:36});
+    flow(pg.x, pg.y+140, api.x+api.w, api.y+75, phase(t,.77,.81), C.green, {label:"", packet:true});
+    flow(api.x, api.y+70, llm.x+llm.w, llm.y+16, phase(t,.81,.86), C.pink, {label:"evidence → JSON", offset:-8});
+    flow(llm.x+llm.w-20, llm.y, api.x+20, api.y+api.h, phase(t,.86,.9), C.pink, {label:"", packet:true});
+    flow(api.x+140, api.y, rd.x+140, rd.y+rd.h, phase(t,.9,.94), C.red, {label:"SET answer"});
+    flow(api.x, api.y+75, cl.x+cl.w, cl.y+75, phase(t,.94,1), C.green, {label:"answer + citations", offset:20});
+    if (t>.95 && !broken) { badge("Postgres = truth + queue · Redis = fast, losable", 620, 316, C.green); }
+    if (broken) {
+      const q={x:60,y:80,w:200,h:110};
+      box(q.x,q.y,q.w,q.h,{label:"Qdrant", sub:"separate vector DB", dash:[5,4], glow:C.red, fill:"#2a1a1f"});
+      const p = phase(t,.25,.5);
+      flow(api.x+20, api.y, q.x+q.w-40, q.y+q.h, p, C.red, {label:"upsert vectors"});
+      flow(wk.x, wk.y+40, q.x+q.w, q.y+80, p, C.red, {label:""});
+      if (t>.55) {
+        const d = phase(t,.55,.75);
+        text("DELETE document", pg.x+14, pg.y+48, {size:11.5, mono:true, color:C.red, bold:true});
+        ctx.save(); ctx.strokeStyle=C.red; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(pg.x+14, pg.y+78); ctx.lineTo(pg.x+14+ 290*d, pg.y+78); ctx.stroke(); ctx.restore();
+        if (d>.6) { cross(q.x+q.w-18, q.y+18, 8); text("vectors still here", q.x+10, q.y+q.h-12, {size:11.5, color:C.red, mono:true}); }
+        if (d>=1) badge("stale vectors · two systems to keep consistent", 300, 62, C.red);
+      }
+    }
+  }
+};
+
+// ====================================================================
+// STAGE 2 — ingestion
+// ====================================================================
+const s2 = {
+  title: "Ingestion write path", short: "2 · Ingestion", duration: 18,
+  breakLabel: "⚡ Crash the worker mid-job",
+  captions: [
+    [0,   "An employee uploads leave-policy.md. The API hashes the key → finds the tenant and role. The tenant is never read from the request body."],
+    [.2,  "sha256 of the bytes is the document's identity within the tenant. Not seen before → store the file, insert document + version + job (queued). 201 in milliseconds."],
+    [.36, "Two workers poll. W1 claims job 1 with UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED LIMIT 1). W2 cannot see the locked row and takes job 2 instead."],
+    [.46, "Parse: PDF/DOCX/MD → text blocks with page number / section path. Chunk: pack paragraphs to ~400 tokens, prefix each chunk with its section path for context."],
+    [.72, "Embed: each chunk → 384 floats (bge-small, on CPU, off the event loop). Store: DELETE old chunks, INSERT new ones, set indexed_at — one transaction. Then the job is marked succeeded."],
+  ],
+  brokenCaptions: [
+    [0,   "Same upload, same claim… but this time the worker process is killed during the embed step."],
+    [.72, "SIGKILL. The open transaction never commits, so Postgres rolls it back: zero partial chunks exist. The job row stays 'processing' until the reaper requeues it once its 600 s lease expires (note 05); on a handled error it becomes 'failed'."],
+    [.78, "Retry with exponential backoff: attempts=1, run_after = now + 5 s. The worker ignores jobs that are not due yet."],
+    [.88, "Second run: the pipeline first DELETEs any chunks for this version, then INSERTs. Running it twice gives the same result — at-least-once delivery is safe because the job is idempotent."],
+  ],
+  how: "app/routers/documents.py · app/services/documents.py · app/worker.py (CLAIM_SQL, backoff) · app/ingestion/{parsers,chunking,pipeline}.py",
+  points: [
+    "<b>Idempotent uploads via content hash.</b> <code>sha256(bytes)</code> is the document's identity within a tenant; <code>UNIQUE (tenant_id, content_hash)</code> enforces it in the DB. Re-uploading returns <code>200 {duplicate: true}</code> with no new job. The same bytes in two tenants are two documents (isolation beats dedupe).",
+    "<b>Validation we trust vs. don't.</b> File type comes from the extension plus our own parser, <em>not</em> the client's Content-Type (trivially spoofed). Filenames are sanitised (<code>../../etc/passwd</code> → <code>passwd</code>) and storage keys are tenant-prefixed, so per-tenant delete/export is a prefix operation.",
+    "<b>Postgres as the job queue.</b> <code>UPDATE ingestion_jobs SET status='processing', attempts=attempts+1 WHERE id = (SELECT id … WHERE status IN ('queued','failed') AND run_after <= now() ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id</code>. The row lock stops two workers taking the same job; SKIP LOCKED stops them waiting on each other. No Redis needed for low-volume, high-value work.",
+    "<b>At-least-once ⇒ the job must be idempotent.</b> The pipeline DELETEs the version's chunks, INSERTs the new set and sets <code>indexed_at</code> in <em>one transaction</em>. A crash leaves zero partial chunks; a re-run yields the same end state (test: requeue the same job → still 3 chunks, not 6).",
+    "<b>Updating a document (note 05).</b> <code>PUT /documents/{id}</code> → version N+1 + a job. The old version stays searchable until the new one is indexed; then one transaction inserts the new chunks, deletes the old ones and sets <code>valid_to</code>, so readers never see both versions or neither. After the commit the worker bumps <code>cv:{tenant}</code> in Redis, making cached answers built on the old text unreachable (stage 7).",
+    "<b>Retries with exponential backoff.</b> Failure → <code>attempts+1</code>, <code>run_after = now + 5s·2^(attempts−1)</code> (cap 1 h), status <code>failed</code>; after <code>max_attempts</code> → <code>dead</code>, document <code>failed</code>, a human looks. Avoids hammering a flaky dependency.",
+    "<b>Parsing → Blocks, chunking → ChunkDrafts.</b> PyMuPDF gives positioned text with font sizes: headings are recovered from size (stage 9), so PDFs get section paths too, and each section cites the page it starts on; python-docx heading styles build a section path and tables flatten to <code>cell | cell</code>; Markdown splits on headings. Parsers know formats, the chunker knows token budgets — they never mix.",
+    "<b>Two chunkers, compared later.</b> <em>fixed_window</em>: 400-token windows, 60 overlap (baseline; cuts tables, glues sections). <em>structure_aware</em> (default): pack whole paragraphs per section up to the budget and prefix each chunk with its section path (“Leave Policy › Annual leave”) — contextual chunk headers. Tokens counted with tiktoken <code>cl100k_base</code>.",
+    "<b>Embeddings are CPU-bound and synchronous</b> → run in <code>asyncio.to_thread</code> so the event loop keeps serving. BGE needs an instruction prefix on <em>queries only</em>; <code>query_embed()</code> adds it.",
+    "<b class='n'>Numbers:</b> 53 docs → <b>500 chunks</b> (avg 62–75 tokens, max 216) ingested in <b>8.2 s</b>; 27 ingestion tests run in 0.7 s with fake embeddings.",
+    "<b class='t'>Bugs we hit (and why they matter):</b> <code>Document.id</code> is <code>None</code> before flush (column defaults fire at INSERT) → generate UUIDs in Python; <code>MissingGreenlet</code> after <code>rollback()</code> (expired objects lazy-load, which async SQLAlchemy forbids) → capture plain ids before the <code>try</code>; tests truncating the <em>dev</em> database → tests now auto-create <code>contextiq_test</code>.",
+    "<b class='q'>Interview:</b> “How do you process uploads without blocking?” → write a job row, return 201, let a worker claim it with SKIP LOCKED; make the job idempotent so at-least-once delivery is safe; back off on failure; dead-letter after N tries.",
+  ],
+  draw(t, broken) {
+    // top lane
+    box(40,90,140,60,{label:"Employee", sub:"acme · member"});
+    box(240,70,220,100,{label:"FastAPI", glow:t>0&&t<.36?C.cyan:null});
+    const k1 = t>.12, k2 = t>.2;
+    box(252,108,196,24,{label:"sha256(key) → tenant=acme, role", size:11, fill: k1?"#0e3b3f":"#162032", labelColor:k1?C.cyan:C.muted, r:6});
+    box(252,138,196,24,{label:"sha256(bytes) → seen? no → new", size:11, fill: k2?"#0e3b3f":"#162032", labelColor:k2?C.cyan:C.muted, r:6});
+    flow(180,120,240,120,phase(t,0,.12),C.cyan,{label:"POST /documents"});
+    box(240,190,220,40,{label:"files/acme/<doc>/v1/leave-policy.md", size:10.5, dash:[4,4], glow:t>.28&&t<.36?C.violet:null});
+    flow(350,170,350,190,phase(t,.28,.33),C.violet,{faint:false,packet:false});
+    const pgx=540; box(pgx,60,420,120,{label:"", glow:(t>.28&&t<.46)||t>.86?C.green:null});
+    text("PostgreSQL", pgx+14, 78, {size:13, bold:true});
+    const rowsOn = t>.3;
+    [["documents", "leave-policy.md · pending", rowsOn],["document_versions","v1 · indexed_at = NULL", rowsOn],["ingestion_jobs","job1 · queued · attempts 0", rowsOn]].forEach((r,i)=>{
+      let txt=r[1];
+      if (i===2) { if (broken) { if (t>.72&&t<.78) txt="job1 · processing · attempts 1"; else if (t>=.78&&t<.9) txt="job1 · failed · attempts 1 · run_after +5s"; else if (t>=.9&&t<.97) txt="job1 · processing · attempts 2"; else if (t>=.97) txt="job1 · succeeded · attempts 2"; else if (t>.36) txt="job1 · processing · attempts 1"; }
+                   else { if (t>.97) txt="job1 · succeeded"; else if (t>.36) txt="job1 · processing · attempts 1"; } }
+      if (i===0 && t>.97) txt="leave-policy.md · indexed";
+      if (i===1 && t>.97) txt="v1 · indexed_at = now()";
+      text(r[0], pgx+14, 104+i*24, {size:11.5, mono:true, color: r[2]?C.muted:C.dim});
+      text(txt, pgx+170, 104+i*24, {size:11.5, mono:true, color: r[2]? (txt.includes("failed")?C.red: txt.includes("succeeded")||txt.includes("indexed")&&!txt.includes("NULL")?C.green:C.text):C.dim});
+    });
+    flow(460,110,pgx,110,phase(t,.2,.3),C.green,{label:"3 rows"});
+    if (t>.33&&t<.36) text("201 Created", 210, 160, {size:11, color:C.green, mono:true});
+    // bottom: queue + workers
+    box(40,270,260,120,{label:""}); text("ingestion_jobs (queue)", 54, 288, {size:12, bold:true});
+    const claimed1 = t>.36, claimed2 = t>.42;
+    [["job1", claimed1?(broken&&t>=.78&&t<.9?"failed · due in 5s":"processing · W1"):"queued", claimed1],["job2", claimed2?"processing · W2":"queued", claimed2],["job3","succeeded",false]].forEach((r,i)=>{
+      const y=312+i*24; text(r[0], 54, y, {size:11.5, mono:true, color:C.muted}); text(r[1], 110, y, {size:11.5, mono:true, color: r[1].startsWith("processing")?C.amber:r[1].startsWith("failed")?C.red:r[1]==="succeeded"?C.green:C.text});
+      if (r[2]) lock(285, y, 9, C.amber);
+    });
+    const w1dead = broken && t>.72 && t<.9;
+    box(40,420,120,50,{label:"W1", sub: w1dead?"killed":claimed1?"claimed job1":"polling", glow: claimed1&&!w1dead?C.amber:null, fill:w1dead?"#3b1111":C.panel, labelColor:w1dead?C.red:C.text});
+    box(180,420,120,50,{label:"W2", sub: claimed2?"skipped job1 → job2":"polling", glow:claimed2?C.amber:null});
+    if (t>.36&&t<.46) text("FOR UPDATE SKIP LOCKED", 100, 405, {size:10.5, mono:true, color:C.amber});
+    if (broken && t>.78 && t<.9) { const u=phase(t,.78,.9); ctx.save(); ctx.strokeStyle=C.amber; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(100,445,16,-Math.PI/2,-Math.PI/2+u*2*Math.PI); ctx.stroke(); ctx.restore(); text("backoff 5s", 100, 480, {size:10.5, mono:true, color:C.amber, align:"center"}); }
+    // pipeline
+    box(340,270,620,250,{label:"", fill:"#121a2b"}); text("pipeline (W1)", 354, 288, {size:12, bold:true});
+    const steps=[["parse",.46,.58],["chunk",.58,.72],["embed",.72,.86],["store",.86,.96]];
+    const stepX = i => 360 + i*150;
+    steps.forEach((s,i)=>{ let on = t>=s[1] && t<s[2]; let done = t>=s[2];
+      if (broken) { if (i===2 && t>=.72&&t<.9) { on=false; done=false; } if (i>=2 && t>=.9) { on = t<.96 ? (i===2? t<.93 : t>=.93) : false; done = i===2? t>=.93 : t>=.96; } if (i===3 && t<.9) {on=false;done=false;} }
+      const crashed = broken && i===2 && t>=.72 && t<.9;
+      box(stepX(i),300,130,44,{label:s[0], size:13, glow: on?C.cyan:null, fill: done?"#0e3b2f":crashed?"#3b1111":C.panel2, labelColor: done?C.green:crashed?C.red:C.text, r:8});
+      if (i<3) flow(stepX(i)+130,322,stepX(i+1),322,done?1:0,C.green,{faint:true,packet:false});
+      if (crashed) { cross(stepX(i)+115,312,7); text("SIGKILL", stepX(i)+65, 358, {size:10.5, mono:true, color:C.red, align:"center"}); }
+    });
+    // visual strip
+    const sy=400;
+    // parse: page → 3 blocks
+    const pp = phase(t,.46,.58);
+    if (t>.46) { box(365,sy-10,40,52,{fill:"#162032", r:4}); for(let i=0;i<4;i++){ ctx.fillStyle=C.dim; ctx.fillRect(372,sy-2+i*10,26,3);}
+      for (let i=0;i<3;i++){ if(pp>(i+1)/3.5){ box(420+i*22,sy-8+i*14,46,22,{fill:"#0e3b3f",r:4,label:["# Leave","## Carry","## Sick"][i],size:9.5,labelColor:C.cyan}); } } }
+    // chunk: squares with header tag
+    const cp = phase(t,.58,.72);
+    const nChunks=5; const chunkX = i => 520 + i*26;
+    let chunksVisible = cp>0 ? Math.ceil(cp*nChunks) : 0;
+    if (broken && t>=.74 && t<.9) chunksVisible = Math.max(0, Math.round(nChunks*(1-phase(t,.74,.8)))); // fade on rollback
+    if (broken && t>=.9) chunksVisible = nChunks;
+    for (let i=0;i<chunksVisible;i++){ box(chunkX(i),sy,20,30,{fill:"#1b2a4a", stroke:C.blue, r:3}); ctx.fillStyle=C.cyan; ctx.fillRect(chunkX(i)+3,sy+4,14,3); }
+    if (chunksVisible>0) text("header + text", 585, sy+46, {size:10, mono:true, color:C.muted, align:"center"});
+    // embed: bars
+    let ep = phase(t,.72,.86); if (broken) { ep = t<.72?0 : t<.9? phase(t,.72,.75)*0.4 : phase(t,.9,.93); }
+    if (ep>0 && !(broken&&t>=.76&&t<.9)) { for (let i=0;i<nChunks;i++){ const bx=680+i*22; for(let j=0;j<6;j++){ const h = 4+ ((i*7+j*5)%9); const on = ep > (j+1)/6; ctx.fillStyle = on? C.pink : "#2a1f33"; ctx.fillRect(bx, sy+28-h-j*0, 14, h); } } text("384 floats each", 735, sy+46, {size:10, mono:true, color:C.muted, align:"center"}); }
+    // store: transaction bracket
+    let sp = phase(t,.86,.96); if (broken) sp = t<.93?0:phase(t,.93,.96);
+    if (sp>0 || (broken && t>=.72&&t<.78)) {
+      const rolled = broken && t>=.72 && t<.78;
+      ctx.save(); ctx.strokeStyle = rolled?C.red:C.green; ctx.lineWidth=2; ctx.setLineDash([3,3]); rr(825,sy-14,125,62,6); ctx.stroke(); ctx.restore();
+      text(rolled?"ROLLBACK":"BEGIN", 832, sy-4, {size:10, mono:true, color:rolled?C.red:C.green});
+      text(rolled?"0 chunks written":(sp<1?"DELETE old; INSERT ×5":"COMMIT · indexed_at"), 887, sy+22, {size:10, mono:true, color:rolled?C.red:C.green, align:"center"});
+      if (!rolled) for (let i=0;i<Math.ceil(sp*nChunks);i++){ ctx.fillStyle=C.green; ctx.fillRect(840+i*20, sy+32, 14, 6); }
+    }
+    if (sp>0) flow(887,sy-14,pgx+300,180,sp,C.green,{faint:false,packet:true});
+    if (!broken && t>.97) badge("all-or-nothing: version is searchable only when every chunk is in", 560, 540, C.green);
+    if (broken && t>.97) badge("re-run = same result (idempotent) · attempts 2 · no duplicate chunks", 540, 540, C.green);
+  }
+};
+
+// ====================================================================
+// STAGE 3 — dense retrieval
+// ====================================================================
+const docs = [
+  {name:"leave-policy", color:C.green, cx:720, cy:190},
+  {name:"telemetry-pipeline", color:C.blue, cx:520, cy:390},
+  {name:"deployment-pipeline", color:C.violet, cx:850, cy:410},
+  {name:"travel-policy", color:C.amber, cx:470, cy:170},
+  {name:"salary-bands (restricted)", color:C.red, cx:830, cy:280},
+];
+const rnd = mulberry(7);
+const points = []; docs.forEach((d,di)=>{ for(let i=0;i<8;i++){ const a=rnd()*6.28, r=18+rnd()*45; points.push({x:d.cx+Math.cos(a)*r, y:d.cy+Math.sin(a)*r*.8, d:di}); } });
+function nearest(qx,qy,n){ return points.map((p,i)=>({i,dist:Math.hypot(p.x-qx,p.y-qy)})).sort((a,b)=>a.dist-b.dist).slice(0,n); }
+const s3 = {
+  title: "Dense retrieval — meaning as geometry", short: "3 · Dense (vectors)", duration: 14,
+  breakLabel: "⚡ Ask about an exact ID",
+  captions: [
+    [0,   "Every chunk was embedded at ingestion into 384-d space; similar meaning → nearby points. (Shown projected to 2-D; colors = source document.)"],
+    [.15, "The question is embedded the same way (with BGE's query instruction prefix). 'How much time off do I get?' lands near the leave-policy cluster — no shared words needed."],
+    [.3,  "HNSW index: a layered graph. Search enters at a far node and greedily hops toward the query, each hop closer. Approximate, but milliseconds instead of scanning 500 (or 50 million) vectors."],
+    [.6,  "Top-k by cosine distance: ORDER BY embedding <=> :q LIMIT 30 — with the tenant and ACL filter in the same SQL. We over-fetch (30) so fusion and reranking have room."],
+    [.8,  "Scores are cosine similarity (1 − distance). Dense search is great at paraphrase and intent. Its blind spot comes next."],
+  ],
+  brokenCaptions: [
+    [0,  "Breaking point: 'What is the status of ticket FLEET-4821?' — an exact identifier the embedding model has never seen as a concept."],
+    [.3, "The query embedding lands in no-man's-land between clusters: 'ticket', 'status' are generic; 'FLEET-4821' carries almost no semantic signal."],
+    [.6, "Nearest neighbours are a mix of unrelated chunks with low, flat similarities (~0.44–0.48). Dense retrieval has no notion of 'this exact token must appear'."],
+    [.8, "This is why hybrid search exists: keyword search matches literal tokens, and since the evaluation a dedicated exact-identifier retriever catches codes like INC-2026-003 and FLEET-4821. Stage 4."],
+  ],
+  how: "app/retrieval/dense.py (Chunk.embedding.cosine_distance) · app/embeddings.py (query_embed) · HNSW index in app/models.py · measured: p50 5.8 ms",
+  points: [
+    "<b>Embedding = meaning as a vector.</b> A model maps text to 384 numbers such that semantically similar texts point in similar directions. Similarity is the <em>cosine</em> of the angle; pgvector's <code>&lt;=&gt;</code> is cosine <em>distance</em> (0 = same direction), so we report <code>1 − distance</code>.",
+    "<b>Same model, same space.</b> Chunks were embedded at ingestion; the query is embedded at search time with the <em>same</em> model (plus BGE's query instruction). Changing the model means re-embedding everything — hence <code>EMBEDDING_DIM = 384</code> is a deliberate constant tied to the <code>vector(384)</code> column.",
+    "<b>HNSW (Hierarchical Navigable Small World).</b> A multi-layer graph: sparse top layers for long jumps, dense bottom layer for precision. Search enters at the top, greedily hops toward the query, descends. <em>Approximate</em>: <code>ef_search</code> trades recall for speed; <code>m=16</code>, <code>ef_construction=64</code> (pgvector defaults) set graph density at build time. Index: <code>USING hnsw (embedding vector_cosine_ops)</code>.",
+    "<b>The filter lives in the same SQL.</b> <code>searchable_chunks(tenant)</code> joins chunks → versions → documents and applies <code>tenant_id</code>, <code>indexed_at IS NOT NULL</code>, <code>valid_to IS NULL</code>, and the classification rule — then <code>ORDER BY embedding &lt;=&gt; :q LIMIT 30</code>. Dense and keyword share this one statement, so they cannot disagree about what the caller may see.",
+    "<b>Over-fetch 30, not top_k.</b> Fusion and reranking can only promote chunks that were retrieved; the final cut to <code>top_k</code> happens last.",
+    "<b class='n'>Numbers (dev set, 44 q, k=5):</b> dense recall@5 <b>1.000</b>, MRR 0.925, p50 <b>5.8 ms</b>, p95 8.2 ms. Smoke test: query→relevant chunk sim 0.758 vs irrelevant 0.471.",
+    "<b class='t'>Blind spot:</b> exact identifiers (<code>FLEET-4821</code>, <code>L5</code>, product codes) carry little semantic signal → neighbours are a flat, low-similarity mix. Also: a 384-d small model is weaker than large hosted ones; the <code>EmbeddingProvider</code> protocol makes a swap a one-class change to benchmark in M5.",
+    "<b class='q'>Interview:</b> “How does vector search scale?” → ANN indexes (HNSW) make it sub-linear; recall vs latency is a knob (<code>ef_search</code>); filtered search is the hard case, which is where dedicated vector DBs earn their keep at very large scale.",
+  ],
+  draw(t, broken) {
+    // left panel
+    box(40,60,300,440,{label:"", fill:"#121a2b"});
+    const q = broken ? "status of ticket FLEET-4821?" : "how much time off do I get?";
+    text("query", 56, 84, {size:11, color:C.muted, mono:true});
+    box(56,96,268,34,{label:`“${q}”`, size:12, fill:"#0b1222", r:6, glow:t<.3?C.cyan:null});
+    const ep = phase(t,.15,.3);
+    text("embed_query → 384 floats", 56, 150, {size:11, color:C.muted, mono:true});
+    for (let i=0;i<48;i++){ const h = 4 + ((i*13)%17); ctx.fillStyle = ep > i/48 ? (broken?C.amber:C.cyan) : "#1e293b"; ctx.fillRect(56+i*5.6, 185-h, 4, h); }
+    const qx = broken ? 650 : 690, qy = broken ? 300 : 205;
+    // scatter area
+    box(380,60,580,440,{label:"", fill:"#0e1526"});
+    text("384-d → 2-D projection", 940, 84, {size:10.5, color:C.dim, mono:true, align:"right"});
+    points.forEach(p=>{ ctx.fillStyle = docs[p.d].color; ctx.globalAlpha=.75; ctx.beginPath(); ctx.arc(p.x,p.y,5,0,7); ctx.fill(); ctx.globalAlpha=1; });
+    docs.forEach(d=> text(d.name, d.cx, d.cy+58, {size:10.5, color:d.color, align:"center", mono:true}));
+    // query star
+    if (ep>0) { const ux = lerp(330, qx, ease(ep)), uy = lerp(170, qy, ease(ep)); ctx.save(); ctx.shadowColor=broken?C.amber:C.cyan; ctx.shadowBlur=16; ctx.fillStyle=broken?C.amber:C.cyan; ctx.beginPath(); for(let i=0;i<10;i++){ const r=i%2?5:11, a=i*Math.PI/5-Math.PI/2; ctx.lineTo(ux+Math.cos(a)*r, uy+Math.sin(a)*r);} ctx.closePath(); ctx.fill(); ctx.restore(); }
+    // HNSW hops
+    const hp = phase(t,.3,.6);
+    const near = nearest(qx,qy,5);
+    const entry = points[broken? 20 : 17]; // far-ish node
+    const hops = [entry, points[broken? 26 : 30], points[near[3].i], points[near[0].i]];
+    if (hp>0) { for (let i=0;i<hops.length-1;i++){ const seg = phase(hp, i/(hops.length-1), (i+1)/(hops.length-1)); if (seg>0){ flow(hops[i].x,hops[i].y,hops[i+1].x,hops[i+1].y,seg,C.amber,{faint:false,width:2}); ctx.strokeStyle=C.amber; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(hops[i].x,hops[i].y,9,0,7); ctx.stroke(); } } if (hp<1) text("HNSW greedy walk", entry.x, entry.y-18, {size:10.5, mono:true, color:C.amber, align:"center"}); }
+    // top-5 rings + list
+    const tp = phase(t,.6,.8);
+    text("top-5 nearest (cosine similarity)", 56, 215, {size:11, color:C.muted, mono:true});
+    near.forEach((n,i)=>{ if (tp > i/5) { const p=points[n.i]; ctx.strokeStyle=docs[p.d].color; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(p.x,p.y,10,0,7); ctx.stroke(); ctx.save(); ctx.strokeStyle="#64748b"; ctx.setLineDash([2,3]); ctx.beginPath(); ctx.moveTo(qx,qy); ctx.lineTo(p.x,p.y); ctx.stroke(); ctx.restore();
+      const sim = broken ? (0.48 - i*0.01) : (0.82 - n.dist/400); const y = 240 + i*44;
+      box(56,y,268,36,{fill:"#0b1222", r:6, stroke: docs[p.d].color});
+      text(`#${i+1}  ${docs[p.d].name}`, 66, y+12, {size:11.5, color:docs[p.d].color, mono:true});
+      text(`sim ${sim.toFixed(2)}`, 66, y+26, {size:11, color:C.muted, mono:true});
+      if (t>.8) { ctx.fillStyle = C.cyan; ctx.globalAlpha=.35; ctx.fillRect(170, y+22, Math.max(0,(sim-.3))*200, 6); ctx.globalAlpha=1; }
+    } });
+    if (t>.85) badge(broken ? "flat, low similarities → dense can't see exact tokens" : "ORDER BY embedding <=> :q LIMIT 30 · tenant filter in same SQL", 395, 480, broken?C.red:C.green);
+  }
+};
+
+// ====================================================================
+// STAGE 4 — keyword + RRF
+// ====================================================================
+const dense4 = [["L1","leave › Annual leave",.78],["L2","leave › FAQ",.71],["T1","telemetry › Interval",.62],["L3","leave › Sick leave",.60],["D1","deploys › Canary",.55],["V1","travel › Flights",.52]];
+const kw4    = [["L1","leave › Annual leave",.61],["L3","leave › Sick leave",.44],["L2","leave › FAQ",.40],["V1","travel › Flights",.12]];
+function rrfScores(){ const s={}; dense4.forEach((d,i)=>{ s[d[0]]=(s[d[0]]||0)+1/(60+i+1); }); kw4.forEach((d,i)=>{ s[d[0]]=(s[d[0]]||0)+1/(60+i+1); }); return s; }
+const s4 = {
+  title: "Keyword search + Reciprocal Rank Fusion", short: "4 · Keyword + RRF", duration: 15,
+  breakLabel: "⚡ Use AND semantics",
+  captions: [
+    [0,   "Dense gives a ranked list with cosine scores. We keep it, and run a second, independent retriever on the same question."],
+    [.2,  "Keyword: the question is split into words; Postgres stems them and drops stop words (how, many, do, I → gone; days → day; leave → leav). We join terms with OR."],
+    [.45, "tsv @@ to_tsquery(…) uses the GIN index; ts_rank_cd scores by term frequency and proximity. Exact tokens (FLEET-4821, L5) are where this retriever shines."],
+    [.6,  "Fusion: scores live on different scales, so RRF ignores them and uses ranks: score = Σ 1/(60 + rank) over the lists that contain the chunk."],
+    [.85, "L1 was #1 in both → two terms → clearly first. V1 (travel) was low in both lists but present in both, so it rises above T1 which only dense found. Found-by-both is strong evidence."],
+  ],
+  brokenCaptions: [
+    [0,   "Breaking point: our first version used websearch_to_tsquery, which ANDs every term."],
+    [.2,  "A natural question becomes: annual & day & employe & get & leav & per & year — all of them must appear in one chunk."],
+    [.45, "Zero chunks match. The keyword list is empty, so hybrid silently degrades to dense-only."],
+    [.6,  "Measured on our 44-question dev set: keyword recall@5 = 0.333 with AND. Switching to OR-of-terms: 0.976. The biggest single improvement of the milestone came from query construction, not a model."],
+  ],
+  how: "app/retrieval/keyword.py (or_query, to_tsquery, ts_rank_cd) · app/retrieval/fusion.py (rrf_fuse, k=60) · results: datasets/rag/results/retrieval_dev.json",
+  points: [
+    "<b>Sparse retrieval = token matching with linguistics.</b> Postgres full-text search: <code>tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', text)) STORED</code> — the DB computes it, so it can never drift from <code>text</code>. The <code>'english'</code> config stems (<em>robots→robot, leave→leav</em>) and drops stop words. A GIN index serves the <code>@@</code> match operator.",
+    "<b>Query construction decided the result.</b> <code>websearch_to_tsquery</code> ANDs terms: a natural question requires <em>all</em> of <code>day, annual, leav, employe, get, per, year</code> in one chunk. We build <code>to_tsquery('english', 'w1 | w2 | …')</code> (OR) and let ranking sort relevance — how BM25 engines behave.",
+    "<b class='n'>Measured:</b> keyword recall@5 <b>0.333 → 0.976</b> from that one change. The largest single improvement of the milestone came from a query string, not a model. MRR 0.873, p50 <b>1.4 ms</b> (fastest retriever).",
+    "<b>ts_rank_cd is BM25-like, not BM25.</b> It scores term frequency and proximity (“cover density”) but lacks corpus-wide document-length normalisation and IDF weighting. Good enough as the sparse half; ParadeDB <code>pg_search</code> or Elasticsearch are the upgrade if keyword-heavy queries underperform in M5.",
+    "<b>Reciprocal Rank Fusion.</b> Dense scores (~0.4–0.9 cosine) and keyword scores (~0.01–1 ts_rank) are on different scales — adding them is meaningless. RRF uses only ranks: <code>score = Σ 1/(60 + rank)</code> across the lists that contain the chunk. Found-by-both gets two terms and rises. k=60 dampens the rank-1 vs rank-2 gap. No normalisation, no tuning.",
+    "<b>Fusion keeps provenance.</b> Each hit carries <code>retriever_ranks</code> (e.g. <code>{dense: 1, keyword: 1}</code>) so you can see <em>why</em> it ranked — useful for debugging and for the eval error analysis.",
+    "<b>A third list for identifiers (added after the 130-doc eval).</b> Postgres splits <code>INC-2026-003</code> into <code>inc</code>, <code>2026</code>, <code>003</code> — shared by every incident — and embeddings carry no signal for codes. <code>app/retrieval/exact.py</code> detects identifier-shaped tokens (<code>INC-2026-003</code>, <code>FLEET-4821</code>, <code>fleet.telemetry.v2</code>, <code>L5</code>) and runs a literal match that joins RRF as a third list. <b class='n'>Measured:</b> hybrid recall@5 0.940 → 0.957, MRR 0.816 → 0.833.",
+    "<b class='n'>Hybrid result:</b> recall@5 <b>1.000</b>, MRR <b>0.937</b> (best of all configs), p50 7.6 ms, p95 9.2 ms.",
+    "<b class='t'>Trade-off:</b> OR queries match many chunks on broad questions (ranking handles it); RRF cannot express “trust dense more” (weighted terms would, only if measured need). Hybrid roughly adds the two latencies.",
+    "<b class='q'>Interview:</b> “Why hybrid?” → dense handles paraphrase and intent, keyword handles exact tokens and rare words; they fail on different queries, so fusing them covers each other's blind spots. “How do you merge?” → RRF on ranks, because scores aren't comparable.",
+  ],
+  draw(t, broken) {
+    const cols=[40,370,700], cw=280;
+    // col 1 dense
+    box(cols[0],60,cw,440,{label:"",fill:"#121a2b"}); text("dense (cosine)", cols[0]+14, 82, {size:12, bold:true, color:C.cyan});
+    const dp = phase(t,0,.2);
+    dense4.forEach((d,i)=>{ if (dp>i/6){ const y=104+i*46; box(cols[0]+14,y,cw-28,38,{fill:"#0b1222",r:6}); text(`#${i+1} ${d[0]}`, cols[0]+24, y+13, {size:11.5, mono:true, color:C.cyan}); text(d[1], cols[0]+24, y+28, {size:11, color:C.muted}); text(d[2].toFixed(2), cols[0]+cw-24, y+19, {size:11.5, mono:true, color:C.muted, align:"right"}); } });
+    // col 2 keyword
+    box(cols[1],60,cw,440,{label:"",fill:"#121a2b"}); text("keyword (Postgres FTS)", cols[1]+14, 82, {size:12, bold:true, color:C.amber});
+    const kp = phase(t,.2,.45);
+    text("“how many days of annual leave do employees get per year?”", cols[1]+14, 104, {size:10, color:C.muted});
+    if (kp>.3) text("stem + drop stop words ↓", cols[1]+14, 124, {size:10.5, color:C.dim, mono:true});
+    const terms=["annual","day","employe","get","leav","per","year"]; const joiner = broken?" & ":" | ";
+    if (kp>.5) { let x=cols[1]+14; terms.forEach((w,i)=>{ const on = kp>.5+i*.07; if(on){ const wdt = badge(w, x, 148, broken?C.red:C.amber); x+=wdt+4; if (i<terms.length-1){ text(joiner.trim(), x+2, 148, {size:11, mono:true, color:C.muted}); x+=16; } } }); }
+    if (kp>=1) text(broken?"to_tsquery('english', 'annual & day & … & year')":"to_tsquery('english', 'annual | day | … | year')", cols[1]+14, 176, {size:10, mono:true, color:broken?C.red:C.amber});
+    const lp = phase(t,.45,.6);
+    if (lp>0) { text("tsv @@ tsquery  →  ts_rank_cd", cols[1]+14, 198, {size:10.5, mono:true, color:C.muted});
+      if (broken) { if (lp>.4) { cross(cols[1]+cw/2, 290, 22); text("0 chunks match", cols[1]+cw/2, 335, {size:13, bold:true, color:C.red, align:"center"}); text("every stemmed term must co-occur", cols[1]+cw/2, 356, {size:10.5, color:C.muted, align:"center"}); } }
+      else kw4.forEach((d,i)=>{ if (lp>i/4){ const y=214+i*46; box(cols[1]+14,y,cw-28,38,{fill:"#0b1222",r:6}); text(`#${i+1} ${d[0]}`, cols[1]+24, y+13, {size:11.5, mono:true, color:C.amber}); text(d[1], cols[1]+24, y+28, {size:11, color:C.muted}); text(d[2].toFixed(2), cols[1]+cw-24, y+19, {size:11.5, mono:true, color:C.muted, align:"right"}); } }); }
+    // col 3 RRF
+    box(cols[2],60,cw,440,{label:"",fill:"#121a2b"}); text("hybrid = RRF(dense, keyword)", cols[2]+14, 82, {size:12, bold:true, color:C.green});
+    const fp = phase(t,.6,.85);
+    const scores = rrfScores();
+    let order = broken ? dense4.map(d=>d[0]) : Object.keys(scores).sort((a,b)=>scores[b]-scores[a]);
+    if (fp>0) {
+      order.forEach((id,i)=>{ const y=104+i*46; const d = dense4.find(x=>x[0]===id); const inK = !broken && kw4.some(x=>x[0]===id);
+        // animate from source column
+        const srcI = dense4.findIndex(x=>x[0]===id); const sx = cols[0]+14, sy = 104+srcI*46; const u = ease(fp);
+        const x = lerp(sx, cols[2]+14, u), yy = lerp(sy, y, u);
+        box(x,yy,cw-28,38,{fill:"#0b1222", r:6, stroke: inK?C.green:"#334155", glow: (fp>=1 && i===0)?C.green:null});
+        text(`#${i+1} ${id}`, x+10, yy+13, {size:11.5, mono:true, color:C.green}); text(d[1], x+10, yy+28, {size:11, color:C.muted});
+        if (fp>=1) { const sc = broken ? 1/(61+srcI) : scores[id]; text(sc.toFixed(4), x+cw-38, yy+19, {size:11.5, mono:true, color:inK?C.green:C.muted, align:"right"}); if (inK) text("both", x+cw-38, yy+8, {size:9, mono:true, color:C.green, align:"right"}); }
+      });
+    }
+    if (t>.85 && !broken) { text("L1: 1/(60+1) + 1/(60+1) = 0.0328", cols[2]+14, 400, {size:11, mono:true, color:C.green}); text("T1: 1/(60+3) = 0.0159 (dense only)", cols[2]+14, 420, {size:11, mono:true, color:C.muted}); text("V1: 1/(60+6) + 1/(60+4) = 0.0308", cols[2]+14, 440, {size:11, mono:true, color:C.muted}); badge("ranks, not scores · no tuning", cols[2]+14, 480, C.green); }
+    if (t>.85 && !broken) badge("+ exact-id list (INC-2026-003)", cols[1]+14, 470, C.amber);
+    if (broken && t>.6) { badge("hybrid = dense only", cols[2]+14, 400, C.red); if (t>.75) { text("measured keyword recall@5", cols[2]+14, 440, {size:11, mono:true, color:C.muted}); text("AND 0.333  →  OR 0.976", cols[2]+14, 462, {size:15, bold:true, mono:true, color:C.green}); } }
+  }
+};
+
+// ====================================================================
+// STAGE 5 — rerank + ACL
+// ====================================================================
+const cands = []; { const r = mulberry(3); for (let i=0;i<30;i++) cands.push({rel: r(), restricted: i===4||i===11}); }
+const s5 = {
+  title: "Reranking + authorization", short: "5 · Rerank + ACL", duration: 14,
+  breakLabel: "⚡ Member asks for salary bands",
+  captions: [
+    [0,   "Inside the database: 30 fused candidates for tenant acme. Two of them belong to a 'restricted' document (salary bands). The caller is a regular member."],
+    [.25, "The SQL WHERE clause is the wall: tenant_id = :t, only indexed current versions, and classification != 'restricted' unless the role allows. Restricted chunks never leave Postgres."],
+    [.45, "Cross-encoder reranker: reads (question ⊕ chunk) together and outputs a relevance score. Far more accurate than comparing two separate embeddings — and ~150 ms for 30 pairs on CPU."],
+    [.75, "Re-sorted by reranker score, cut to top-k. Retrieval buys recall (don't miss it); reranking buys precision (put it first). Measured on the realistic corpus it lowered recall (0.940 → 0.905) at +500 ms, so it is off by default — a measured cost, not an assumed benefit."],
+  ],
+  brokenCaptions: [
+    [0,   "Breaking point: a member asks “What is the salary band for an L5 engineer?” — the most relevant chunks are exactly the restricted ones."],
+    [.25, "They hit the wall. Filtering happens in the query, before ranking, so a high relevance score cannot smuggle a restricted chunk through — and the top-k is not silently eaten by hidden rows."],
+    [.45, "The reranker only ever sees permitted chunks. The answer would be built from unrelated evidence, so the generator abstains (stage 6) — measured live: the member's salary question abstained with no restricted document in its evidence."],
+    [.75, "Eval column 'ACL leaks' = 0 across every configuration. The same question with role hr_admin passes the wall and returns salary-bands.md at #1."],
+  ],
+  how: "app/retrieval/base.py (searchable_chunks: tenant + indexed + classification filter) · app/rerank.py (cross-encoder) · app/retrieval/service.py (pool 30 → rerank → top_k)",
+  points: [
+    "<b>Authorization is enforced in the query, before ranking.</b> <code>WHERE Chunk.tenant_id = :t AND Document.tenant_id = :t</code> (both, deliberately: defence in depth) <code>AND v.indexed_at IS NOT NULL AND v.valid_to IS NULL</code>, plus <code>d.classification != 'restricted'</code> unless <code>role ∈ {hr_admin, exec}</code>. Restricted text never leaves Postgres, and the top-k is not silently consumed by hidden rows.",
+    "<b>Classification travels with the document.</b> Sniffed at upload from the first line (<code>Classification: Restricted</code>) or set explicitly via a form field; stored on <code>documents.classification</code>; every chunk inherits it through the join. Spec 6.6 also wants a <em>second</em> check before returning text and Postgres row-level security — both scheduled for M7.",
+    "<b>Bi-encoder vs cross-encoder.</b> Our embedding model encodes query and chunk <em>separately</em>; the comparison is a dot product, which misses word-level interactions. A cross-encoder reads <code>(query ⊕ chunk)</code> <em>together</em> through the transformer and outputs a relevance logit — far more accurate, one forward pass per pair, so it runs only on the top candidates.",
+    "<b>Pipeline order:</b> retrieve 30 per retriever → RRF fuse → cap to 30 → rerank → cut to <code>top_k</code>. Retrieval buys <em>recall</em>, reranking buys <em>precision</em>. Rerank scores replace fusion scores but <code>retriever_ranks</code> are kept.",
+    "<b class='n'>Measured cost:</b> +~150 ms for 30 pairs on a laptop CPU (p50 146–154 ms vs 6–8 ms without). Capping the hybrid pool from up to 60 fused candidates to 30 cut p50 from 230.6 → <b>154.4 ms</b>.",
+    "<b class='n'>Measured benefit — honestly: negative so far.</b> 53 clean docs: no change (everything 1.000, saturated). 130 realistic docs (792 chunks, ~4× longer): hybrid recall@5 0.940 → <b>0.905</b> with MiniLM rerank, MRR 0.816 → 0.736, p50 +500 ms. A small web-trained cross-encoder is not automatically better than good fusion on domain documents. M5 tries bge-reranker-base and conditional reranking; rerank stays off by default until it earns its latency.",
+    "<b class='n'>ACL leaks: 0</b> across all 5 configurations × 2 ACL questions; Orbit isolation questions returned only Orbit documents. Tests: member cannot retrieve <code>salary-bands.md</code>, hr_admin gets it at #1; tenant A never sees tenant B's chunks.",
+    "<b class='t'>Trade-off:</b> filtering before ranking is correct but means a member asking a restricted question gets <em>unrelated</em> evidence — the generator (M4) must detect weak evidence and abstain rather than answer from it.",
+    "<b class='q'>Interview:</b> “Where do you enforce permissions in RAG?” → in the retrieval query, by role and tenant, not by asking the LLM to behave; then measure leaks in the eval and require zero. “What does a reranker cost/buy?” → ~150 ms for 30 pairs; precision on hard queries; prove it with numbers before paying for it.",
+  ],
+  draw(t, broken) {
+    // DB region
+    box(40,70,320,420,{label:"",fill:"#121a2b"}); text("PostgreSQL — tenant acme candidates (30)", 54, 90, {size:12, bold:true, color:C.green});
+    const ap = phase(t,0,.25), wp = phase(t,.25,.45);
+    const relOf = c => broken ? (c.restricted ? .95 : c.rel*.5) : (c.restricted ? .6 : c.rel);
+    cands.forEach((c,i)=>{ if (ap>i/30){ const x=54+(i%10)*30, y=112+Math.floor(i/10)*36; const rel=relOf(c); box(x,y,24,26,{fill: c.restricted?"#3b1111":"#0b1222", stroke:c.restricted?C.red:"#334155", r:4}); ctx.fillStyle = c.restricted?C.red:C.blue; ctx.fillRect(x+4, y+22-rel*18, 16, rel*18); if (c.restricted) lock(x+12,y-8,7); } });
+    // wall
+    const wallX = 360;
+    ctx.save(); ctx.strokeStyle = wp>0 ? C.amber : "#334155"; ctx.lineWidth = 4; ctx.setLineDash([8,6]); ctx.beginPath(); ctx.moveTo(wallX, 70); ctx.lineTo(wallX, 490); ctx.stroke(); ctx.restore();
+    text("WHERE", wallX, 236, {size:10, mono:true, color:C.amber, align:"center"});
+    [["tenant_id = :acme", 60],["v.indexed_at IS NOT NULL", 76],["v.valid_to IS NULL", 92],["d.classification != 'restricted'", 108]].forEach(([s,dy],i)=>{ text(s, 54, 400+dy*0.5+i*16, {size:10.5, mono:true, color: (i===3&&(wp>.5))?C.red:C.amber}); });
+    // allowed flow to encoder
+    const enc={x:450,y:180,w:220,h:200};
+    if (wp>0) { for (let k=0;k<6;k++){ const u = clamp(wp*1.3 - k*.06, 0, 1); if (u>0) flow(wallX, 130+k*50, enc.x, enc.y+20+k*28, u, C.blue, {faint:false, packet:u<1}); }
+      // restricted attempts
+      cands.forEach((c,i)=>{ if (!c.restricted) return; const x=54+(i%10)*30+12, y=112+Math.floor(i/10)*36+13; const u = clamp(wp*1.4,0,1); const ex = lerp(x, wallX-6, u); ctx.save(); ctx.strokeStyle=C.red; ctx.lineWidth=2; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(ex,y); ctx.stroke(); ctx.restore(); if (u>=1) cross(wallX-10, y, 7); }); }
+    if (wp>=1) text(broken?"blocked — never leaves the DB":"restricted: filtered in SQL", wallX+12, 470, {size:10.5, mono:true, color:C.red});
+    // encoder
+    const cp = phase(t,.45,.75);
+    box(enc.x,enc.y,enc.w,enc.h,{label:"", glow: cp>0&&cp<1?C.pink:null});
+    text("cross-encoder", enc.x+enc.w/2, enc.y+22, {size:13, bold:true, align:"center", color:C.pink});
+    text("MiniLM-L6 · reads pairs jointly", enc.x+enc.w/2, enc.y+40, {size:10.5, align:"center", color:C.muted, mono:true});
+    for (let k=0;k<6;k++){ const y=enc.y+62+k*20; const on = cp > k/6; text("(q ⊕ chunk)", enc.x+16, y, {size:10.5, mono:true, color:on?C.text:C.dim}); if (on){ const sc = broken ? (0.9 - k*0.35 - 0.5) : [6.1,3.2,1.9,-0.4,-2.8,-5.0][k]; text(`→ ${sc.toFixed(1)}`, enc.x+enc.w-16, y, {size:10.5, mono:true, color: sc>0?C.green:C.muted, align:"right"}); } }
+    if (cp>0) badge(`+${Math.round(150*Math.min(1,cp))} ms`, enc.x+enc.w/2-30, enc.y+enc.h-14, C.amber);
+    if (cp>=1) text("now off by default: lowered recall 0.940 → 0.905", enc.x+enc.w/2, enc.y+enc.h+18, {size:10, mono:true, color:C.amber, align:"center"});
+    // results
+    const rp = phase(t,.75,1);
+    box(720,70,240,420,{label:"",fill:"#121a2b"}); text("top-5 → to the generator", 734, 90, {size:12, bold:true, color:C.green});
+    const normal=[["leave › Annual leave",6.1],["leave › FAQ",3.2],["leave › Sick leave",1.9],["travel › Flights",-0.4],["telemetry › Interval",-2.8]];
+    const brokenL=[["referral › Bonus",-0.6],["oncall › Allowance",-1.1],["data-classification",-1.9],["charter › Team",-2.3],["slo › Budget",-3.0]];
+    (broken?brokenL:normal).forEach((r,i)=>{ if (rp>i/5){ const y=110+i*54; box(734,y,212,44,{fill:"#0b1222",r:6, glow:i===0&&!broken&&rp>=1?C.green:null}); text(`#${i+1} ${r[0]}`, 744, y+15, {size:11.5, mono:true, color:broken?C.muted:C.green}); text(`rerank ${r[1].toFixed(1)}`, 744, y+31, {size:10.5, mono:true, color:C.muted}); } });
+    if (rp>0) flow(enc.x+enc.w, enc.y+enc.h/2, 720, 130, Math.min(1,rp*1.5), C.green, {faint:false});
+    if (rp>=1) badge(broken ? "ACL leaks 0 · hr_admin sees it #1" : "retrieval = recall · rerank = precision", 734, 430, broken?C.red:C.green);
+    if (broken && rp>=1) text("weak evidence → abstain (stage 6)", 734, 462, {size:10.5, mono:true, color:C.amber});
+  }
+};
+
+// ====================================================================
+// STAGE 6 — grounded answer (M4)
+// ====================================================================
+const s6cands = [
+  ["leave-policy › Annual leave", 210, "in"],
+  ["leave-policy-summary", 120, "in"],
+  ["employee-handbook › 4. Leave", 380, "in"],
+  ["employee-handbook › 4. Leave", 360, "duplicate section"],
+  ["leave-policy › Carry-over", 160, "in"],
+  ["employee-handbook › 4.1 Annual", 300, "near-duplicate text"],
+  ["leave-policy › FAQ", 240, "in"],
+  ["leave-policy › Sick leave", 150, "max 3 per document"],
+];
+const s6 = {
+  title: "Grounded answer — cite or abstain", short: "6 · Answer + citations", duration: 16,
+  breakLabel: "⚡ Model cites a source it never saw",
+  captions: [
+    [0,   "Retrieval hands over ranked chunks. Context assembly decides what the model actually sees: keep rank order, drop duplicate sections and near-duplicate text, at most 3 chunks per document, stop at the 3,000-token budget — and record why each chunk was dropped."],
+    [.3,  "Each kept chunk gets a stable number [1]…[n]. Prompt = a static system prompt (cacheable prefix) + the question + the evidence wrapped as quoted data. Text inside documents is data, never instructions."],
+    [.45, "The LLM must return strict JSON: answer with [n] markers, the cited numbers, an abstain flag. Reasoning models spend output tokens thinking first: at a 600-token budget one answer was cut off, so the budget is 1,500 and truncation is detected."],
+    [.65, "The server — not the model — decides what counts as a citation: every [n] must be a chunk the server put in the prompt. Titles, sections and excerpts are rendered from our database rows, never from model text."],
+    [.85, "A grounded answer with verifiable citations. Live on Groq: 8/8 smoke scenarios correct, 0 invented citations, about 1 s per answer."],
+  ],
+  brokenCaptions: [
+    [0,   "Breaking point: same question, same evidence — but the model 'remembers' a source that was never in front of it."],
+    [.45, "It answers confidently and cites [7] and [9]. The evidence list only goes up to [5]."],
+    [.65, "The validator drops both: they map to no chunk the server provided. They are reported in dropped_citations so monitoring can see the model drifting."],
+    [.85, "An answer with zero valid citations is indistinguishable from a hallucination, so it becomes an abstention (unsupported_answer). 'Cite or abstain' is enforced in code, not hoped for in the prompt."],
+  ],
+  how: "app/generation/context.py (assemble) · prompts.py · service.py (validate_citations, abstention) · app/llm.py · app/routers/ask.py · note 04",
+  points: [
+    "<b>Context engineering = deciding what the model sees.</b> Not “dump the top 30 chunks”. <code>assemble()</code> keeps rank order and drops a chunk if it repeats a section, is ≥ 80 % word-overlap <em>with the same numbers</em> as something already kept (between two documents the newer copy wins, stage 9), exceeds 3 chunks from one document (so a 78-chunk handbook can't crowd out other sources), or breaks the 3,000-token budget. Every decision is returned as a trace: included <code>[n]</code> and excluded <em>with the reason</em>.",
+    "<b>Stable evidence numbers are the contract.</b> The model may only cite <code>[1]…[n]</code>. <code>validate_citations()</code> maps each number back to the chunk id the server put in the prompt; anything else is dropped and counted. Citation title, section, page and excerpt come from our rows.",
+    "<b>Two abstention gates.</b> <em>Before</em> the LLM: no hits, or the best score is below a threshold → abstain for 0 tokens (typical for off-topic and unauthorised questions). <em>After</em>: the model abstains, its output is unparseable or truncated, or no citation survives validation → abstain with a reason (<code>model_abstained</code>, <code>unparseable_model_output</code>, <code>truncated_model_output</code>, <code>unsupported_answer</code>).",
+    "<b>Prompt layout for caching and safety.</b> The system prompt is static (no timestamps, no per-request data) → a cacheable prefix on Anthropic. Evidence sits inside <code>&lt;&lt;&lt;EVIDENCE … EVIDENCE&gt;&gt;&gt;</code>; the rules say instructions inside evidence are to be reported, never obeyed. The structural defence (validation, nothing executed) matters more than the wording.",
+    "<b>One adapter, many providers.</b> <code>LLMProvider.complete(system, user) → text + tokens + truncated</code>: Anthropic SDK, one OpenAI-compatible client (Groq, Gemini, Ollama), a fake for tests. Provider 429s are retried with <code>Retry-After</code>; exhaustion returns <b>503</b> + Retry-After (quota), real failures <b>502</b> (upstream fault).",
+    "<b class='n'>Measured (live, Groq gpt-oss-120b):</b> smoke 8/8 scenarios correct — direct, multi-hop citing both documents, temporal (v2 wins), conflict resolved by the newer meeting note, unanswerable abstained, member abstained / HR admin answered the salary question, other tenant abstained. Eval slice 1 (40 q): abstention accuracy 1.000, false-answer rate 0.000, 0 invented citations, p50 984 ms, ≈ 2.1k input + 0.2k output tokens per question.",
+    "<b class='t'>Trade-off:</b> converting uncited answers into abstentions can throw away a correct answer. For a grounded system that is the right default: an uncited answer cannot be checked, so it cannot be trusted.",
+    "<b class='q'>Interview:</b> “How do you stop a RAG system from inventing citations?” → number the evidence on the server, let the model cite only those numbers, validate every one against what was actually in the prompt, render citation text from the database, and abstain when nothing valid remains.",
+  ],
+  draw(t, broken) {
+    // left: context assembly
+    box(30,60,300,450,{label:"", fill:"#121a2b"});
+    text("context assembly", 44, 80, {size:12.5, bold:true, color:C.cyan});
+    text("ranked hits → keep [n] / drop (reason)", 44, 98, {size:10.5, mono:true, color:C.muted});
+    const ap = phase(t,0,.3);
+    let n = 0, used = 0;
+    s6cands.forEach((c,i)=>{
+      if (ap <= i/8) return;
+      const y = 112 + i*42, keep = c[2]==="in";
+      if (keep) { n++; used += c[1] + 24; }
+      box(44,y,272,34,{fill:"#0b1222", r:6, stroke: keep?C.green:"#5b4a1c"});
+      text(keep?`[${n}]`:"—", 54, y+17, {size:11.5, bold:true, mono:true, color: keep?C.green:C.amber});
+      text(c[0], 84, y+11, {size:10.5, mono:true, color: keep?C.text:C.muted});
+      text(keep?`${c[1]} tokens`:c[2], 84, y+25, {size:10, mono:true, color: keep?C.muted:C.amber});
+    });
+    text(`evidence ${used.toLocaleString("en-US")} / 3,000 tokens`, 44, 462, {size:10.5, mono:true, color:C.muted});
+    ctx.fillStyle = "#1e293b"; ctx.fillRect(44,474,272,10);
+    ctx.fillStyle = C.cyan; ctx.fillRect(44,474,272*Math.min(1, used/3000),10);
+    text("≤ 8 items · ≤ 3 per document · dedupe", 44, 498, {size:10, mono:true, color:C.dim});
+    // middle: prompt → LLM → JSON
+    const pp = phase(t,.3,.45), lp = phase(t,.45,.65);
+    flow(330, 280, 360, 130, pp, C.violet, {faint:true});
+    box(360,60,270,110,{label:"", fill:"#121a2b", glow: pp>0&&pp<1?C.violet:null});
+    text("prompt", 374, 78, {size:12, bold:true, color:C.violet});
+    text("SYSTEM: static rules (cacheable)", 374, 100, {size:10, mono:true, color:C.muted});
+    text("USER: question +", 374, 118, {size:10, mono:true, color:C.muted});
+    text("<<<EVIDENCE [1]…[5] EVIDENCE>>>", 374, 136, {size:10, mono:true, color: pp>0?C.text:C.dim});
+    text("evidence = quoted data, never orders", 374, 156, {size:9.5, mono:true, color:C.dim});
+    flow(495, 170, 495, 200, pp, C.violet, {faint:false, packet:false});
+    box(360,200,270,110,{label:"LLM", sub:"Groq gpt-oss-120b · LLMProvider", glow: lp>0&&lp<1?C.pink:null});
+    if (lp>0 && lp<1) text("reasoning… (counts toward max_tokens)", 495, 296, {size:9.5, mono:true, color:C.pink, align:"center"});
+    flow(495, 310, 495, 340, lp, C.pink, {faint:false, packet:false});
+    if (lp>0) {
+      box(360,340,270,140,{label:"", fill:"#0b1222", stroke: broken?C.red:"#334155"});
+      text("model output (strict JSON)", 374, 358, {size:10.5, bold:true, color:C.muted});
+      const lines = broken
+        ? ['{"answer": "24 days a year [7];', '  carry-over up to 8 days [9]",', ' "citations": [7, 9],', ' "abstain": false}']
+        : ['{"answer": "24 days per year [1];', '  up to 8 days carry over [4]",', ' "citations": [1, 4],', ' "abstain": false}'];
+      lines.slice(0, Math.ceil(lines.length*lp)).forEach((l,i)=> text(l, 374, 382+i*20, {size:10.5, mono:true, color: broken && /\[[79]/.test(l) ? C.red : C.text}));
+    }
+    // right: validator
+    const vp = phase(t,.65,.85), fp = phase(t,.85,1);
+    box(660,60,310,450,{label:"", fill:"#121a2b"});
+    text("server-side citation check", 674, 80, {size:12.5, bold:true, color:C.green});
+    text("valid = an [n] the server put in the prompt", 674, 98, {size:10.5, mono:true, color:C.muted});
+    flow(630, 410, 660, 140, vp, C.green, {faint:true});
+    const cites = broken ? [[7,null],[9,null]] : [[1,"leave-policy › Annual leave"],[4,"leave-policy › Carry-over"]];
+    cites.forEach((c,i)=>{
+      if (vp <= i/2) return;
+      const y = 120 + i*60;
+      box(674,y,282,48,{fill:"#0b1222", r:6, stroke: c[1]?C.green:C.red});
+      text(`[${c[0]}]`, 686, y+16, {size:12, bold:true, mono:true, color: c[1]?C.green:C.red});
+      text(c[1] ? "in evidence → chunk id" : "not in evidence", 724, y+16, {size:10.5, mono:true, color:C.muted});
+      text(c[1] ? c[1] : "dropped → dropped_citations", 724, y+33, {size:10.5, mono:true, color: c[1]?C.text:C.red});
+      if (c[1]) check(940, y+24, 7); else cross(940, y+24, 7);
+    });
+    if (fp>0) {
+      const y = 270;
+      if (!broken) {
+        box(674,y,282,130,{fill:"#0e2a22", r:8, glow: fp>=1?C.green:null});
+        text("answer", 688, y+18, {size:11, bold:true, color:C.green});
+        text("24 days per year; up to 8 days", 688, y+42, {size:12.5});
+        text("carry over into the next year.", 688, y+60, {size:12.5});
+        text("[1] leave-policy.docx › Annual leave", 688, y+88, {size:10, mono:true, color:C.muted});
+        text("[4] leave-policy.docx › Carry-over", 688, y+106, {size:10, mono:true, color:C.muted});
+      } else {
+        box(674,y,282,130,{fill:"#2a1a1f", r:8, glow: fp>=1?C.amber:null});
+        text("0 valid citations → abstain", 688, y+18, {size:11, bold:true, color:C.amber});
+        text("“I could not produce an answer", 688, y+44, {size:12.5});
+        text("supported by the available evidence.”", 688, y+62, {size:12.5});
+        text("abstain_reason = unsupported_answer", 688, y+92, {size:10, mono:true, color:C.amber});
+      }
+    }
+    if (fp>=1) {
+      badge(broken ? "cite or abstain — enforced in code" : "live: 8/8 · 0 invented cites · ~1 s", 674, 440, broken?C.amber:C.green);
+      text(broken ? "the prompt asks; the validator enforces" : "titles & excerpts come from our DB rows", 674, 472, {size:10.5, mono:true, color:C.muted});
+    }
+  }
+};
+
+// ====================================================================
+// STAGE 7 — Redis answer cache (note 07)
+// ====================================================================
+function keyline(x, y, segs) { // segs: [text, color, caption, captionRow]
+  ctx.save(); ctx.font = "600 18px ui-monospace, Menlo, monospace";
+  let cx = x;
+  segs.forEach(([s, col, cap, row]) => {
+    const w = ctx.measureText(s).width;
+    text(s, cx, y, {size:18, mono:true, bold:true, color:col});
+    if (cap) {
+      ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = .6; ctx.beginPath(); ctx.moveTo(cx+1, y+12); ctx.lineTo(cx+w-1, y+12); ctx.stroke(); ctx.restore();
+      text(cap, cx + w/2, y + 26 + (row||0)*14, {size:9.5, mono:true, color:col, align:"center"});
+    }
+    cx += w;
+  });
+  ctx.restore();
+  return cx;
+}
+const s7 = {
+  title: "Redis answer cache + versioned invalidation", short: "7 · Redis cache", duration: 18,
+  breakLabel: "⚡ Key without tenant + ACL scope",
+  captions: [
+    [0,   "An Acme member asks a question. Before any retrieval, the API builds a cache key: the tenant (from the verified API key) + ACL scope + the tenant's corpus version + a hash of the normalised question, mode, top_k and model."],
+    [.08, "First time: no such key in Redis → MISS. The full pipeline runs (retrieval + LLM, about 1 s and 2k tokens) and the answer is stored with a 1-hour TTL."],
+    [.32, "Same question with different casing and spacing: normalisation maps it to the same hash → HIT in about 5.6 ms with 0 tokens (measured: ×183 faster)."],
+    [.5,  "The worker finishes indexing a new version of the leave policy. After the commit it runs INCR cv:acme. Nothing is deleted: every key built with the old version simply can't be reached any more."],
+    [.62, "The next identical question builds its key with cv = 1 → MISS → a fresh answer from the new content. Stale answers are impossible, not just unlikely."],
+    [.9,  "Fail open: if Redis is down, answers still work (uncached), rate limits fall back to per-process buckets, and /ready reports redis: degraded."],
+  ],
+  brokenCaptions: [
+    [0,   "Breaking point: build the cache key from the question alone — no tenant, no ACL scope."],
+    [.08, "An HR admin asks for the L5 salary band. HR admins may read restricted documents, so the answer (₹34–48 LPA) comes from the restricted salary-bands document — and gets cached."],
+    [.32, "A regular member asks the same question. Same key → HIT → the member receives an answer from a document they are not allowed to read. The SQL permission filter never ran: the cache sat in front of it."],
+    [.62, "Fix: the key carries tenant + ACL scope. The HR admin and the member now have different keys; the member misses, runs the real pipeline, the restricted document is filtered out, and the model abstains."],
+    [.9,  "Tested by test_cache_separates_acl_scopes and test_cache_never_crosses_tenants. A cache in front of authorisation must be keyed like an access-control decision."],
+  ],
+  how: "app/cache.py (answer_key, corpus_version, bump) · app/routers/ask.py · app/ingestion/pipeline.py (bump after commit) · app/ratelimit.py (Lua) · note 07",
+  points: [
+    "<b>Four uses, one rule.</b> Redis holds state that must be <em>shared and fast but can be lost</em>: the answer cache, corpus versions, token-bucket rate limits, per-tenant daily token budgets. Documents, chunks and the job queue stay in Postgres.",
+    "<b>Versioned keys instead of deleting.</b> <code>cv:{tenant}</code> is a counter inside every answer key. Indexing a new version or deleting a document commits, <em>then</em> runs <code>INCR</code>. Old keys become unreachable instantly; TTL (1 h) and LRU eviction clean them up. No scans, no races with in-flight writes.",
+    "<b>What the key must contain.</b> <code>ans:{tenant}:{scope}:{cv}:{sha256(question, mode, top_k, model)}</code>. Tenant comes from the verified API key; scope is <code>restricted</code> vs <code>standard</code> because a member and an HR admin legitimately get different answers to the same question.",
+    "<b>Exact, not semantic.</b> Normalisation only removes case, extra spaces and trailing punctuation. A “similar question” cache could serve the answer for <em>parental leave for fathers</em> to <em>parental leave for mothers</em> — wrong and confident. It would need its own false-hit eval first.",
+    "<b>Don't cache failures.</b> Truncated or unparseable model output is transient and is never cached. Zero-token gate abstentions aren't cached either (cheap to recompute).",
+    "<b>Shared rate limits.</b> The token bucket lives in a Redis hash and is updated by a <b>Lua script</b> (refill by elapsed time → take or refuse → write back) that Redis runs atomically, so several API replicas share one limit instead of each allowing the full amount.",
+    "<b class='n'>Measured (live, 5 questions asked twice):</b> miss p50 <b>1,022 ms</b>, hit p50 <b>5.6 ms</b> (×183), 0 tokens per hit, 9,515 Groq tokens saved. Isolation checked live: the same question from Orbit and from an Acme HR admin each got its own key.",
+    "<b class='t'>Fail open, loudly:</b> Redis down → no cache, per-process limits, budget not enforced, a warning in the logs, <code>/ready</code> shows <code>redis: degraded</code>. The only correctness risk — a version bump lost during the outage — is bounded by the 1-hour TTL.",
+    "<b class='q'>Interview:</b> “How do you invalidate a RAG answer cache when documents change?” → versioned keys per tenant, bumped after the commit. “What must the key contain in a multi-tenant system?” → tenant from the credential, authorisation scope, content version, and everything that changes the answer.",
+  ],
+  draw(t, broken) {
+    const cvNow = (!broken && t > .56) ? 1 : 0;
+    // ---- requests panel
+    box(30,60,600,170,{label:"", fill:"#121a2b"});
+    text("requests to POST /ask", 44, 78, {size:12, bold:true, color:C.cyan});
+    const reqs = broken ? [
+      [0,   "acme · hr_admin", "What is the L5 salary band?", t>.26 ? ["answered from restricted doc: ₹34–48 LPA", C.violet] : t>.08 ? ["MISS → pipeline", C.amber] : null],
+      [.32, "acme · member",   "What is the L5 salary band?", t>.48 ? ["HIT → ₹34–48 LPA   ✗ LEAK", C.red] : null],
+      [.62, "acme · member (fixed key)", "What is the L5 salary band?", t>.84 ? ["own key → MISS → filtered → abstains ✓", C.green] : t>.68 ? ["MISS → pipeline", C.amber] : null],
+    ] : [
+      [0,   "acme · member", "How many days of annual leave?", t>.26 ? ["MISS → answered · ~1 s · ~2k tokens", C.amber] : t>.08 ? ["MISS → pipeline", C.amber] : null],
+      [.32, "acme · member", "HOW MANY DAYS OF ANNUAL LEAVE?   ", t>.48 ? ["HIT · 5.6 ms · 0 tokens", C.green] : null],
+      [.62, "acme · member", "how many days of annual leave", t>.84 ? ["MISS (cv changed) → fresh answer", C.amber] : t>.68 ? ["MISS → pipeline", C.amber] : null],
+    ];
+    reqs.forEach(([t0, who, q, status], i)=>{
+      if (t < t0) return;
+      const y = 92 + i*44;
+      box(44,y,572,36,{fill:"#0b1222", r:6});
+      text(who, 56, y+12, {size:10.5, mono:true, color:C.muted});
+      text(q, 56, y+27, {size:12, mono:true});
+      if (status) text(status[0], 604, y+20, {size:10.5, mono:true, bold:true, color:status[1], align:"right"});
+    });
+    // ---- key panel
+    box(30,250,600,120,{label:"", fill:"#121a2b"});
+    text("cache key", 44, 268, {size:12, bold:true, color:C.cyan});
+    const kp = t<.32 ? phase(t,0,.08) : t<.62 ? phase(t,.32,.4) : phase(t,.62,.68);
+    if (!broken || t >= .62) {
+      if (broken) {
+        keyline(44, 290, [["ans:", C.muted], ["acme", C.cyan], [":restricted", C.violet, "HR admin", 0], [":0:7c4e8b…", C.green]]);
+        keyline(44, 334, [["ans:", C.muted], ["acme", C.cyan], [":standard", C.violet, "member", 0], [":0:7c4e8b…", C.green]]);
+      } else {
+        const segs = [["ans:", C.muted], ["acme", C.cyan, "tenant (API key)", 0], [":standard", C.violet, "ACL scope", 1], [`:${cvNow}`, C.amber, "corpus version", 0], [":7c4e8b…", C.green, "sha256(q · mode · k · model)", 1]];
+        keyline(44, 300, segs.slice(0, Math.max(1, Math.ceil(segs.length*kp))));
+        if (t>.32 && t<.62) text("normalise: lower-case · collapse spaces · strip ?!. → same hash", 44, 356, {size:10, mono:true, color:C.green});
+      }
+    } else {
+      keyline(44, 300, [["ans:", C.muted], ["7c4e8b…", C.green, "sha256(question) only", 0]]);
+      text("no tenant · no ACL scope", 300, 300, {size:12, mono:true, bold:true, color:C.red});
+    }
+    // ---- latency panel
+    box(30,390,600,120,{label:"", fill:"#121a2b"});
+    text("latency per request (measured, live)", 44, 408, {size:12, bold:true, color:C.cyan});
+    if (t>.26) { ctx.fillStyle=C.amber; ctx.fillRect(140,428,440,14); text("miss", 44, 435, {size:11, mono:true, color:C.amber}); text("1,022 ms · ~2k tokens", 590, 435, {size:10.5, mono:true, color:C.amber, align:"right"}); }
+    if (t>.48) { ctx.fillStyle=C.green; ctx.fillRect(140,458,3,14); text("hit", 44, 465, {size:11, mono:true, color:C.green}); text("5.6 ms · 0 tokens", 152, 465, {size:10.5, mono:true, color:C.green}); }
+    if (t>.9) badge(broken ? "cache sits in front of authorisation" : "×183 faster · 0 tokens per hit", 44, 494, broken?C.red:C.green);
+    // ---- Redis
+    box(660,60,310,250,{label:"", fill:"#2a1620", stroke:"#7f1d1d", glow: (t>.08&&t<.14)||(t>.26&&t<.32)||(t>.4&&t<.48)||(t>.5&&t<.6)||(t>.68&&t<.74)||(t>.84&&t<.9)?C.red:null});
+    text("Redis 7 · in-memory · LRU", 674, 80, {size:12.5, bold:true, color:"#fca5a5"});
+    const rows = [];
+    if (broken) {
+      if (t>.29 && t<.62) rows.push(["ans:7c4e8b… → ₹34–48 LPA", C.red, "built from a restricted document"]);
+      if (t>=.62) rows.push(["ans:acme:restricted:0:7c4e… → ₹34–48", C.violet, "HR admins only"]);
+      if (t>.87) rows.push(["ans:acme:standard:0:7c4e… → abstained", C.green, "members"]);
+    } else {
+      rows.push([`cv:acme = ${cvNow}`, (t>.5&&t<.62)?C.amber:C.text, "corpus version"]);
+      if (t>.29) rows.push(["ans:acme:standard:0:7c4e… → answer", t>.56?C.dim:C.green, t>.56 ? "unreachable (old cv) · expires by TTL" : "TTL 1 h"]);
+      if (t>.87) rows.push(["ans:acme:standard:1:7c4e… → answer", C.green, "fresh"]);
+    }
+    rows.push(["rl:ask:{api key} → token bucket", C.muted, "Lua: refill + take, atomic"]);
+    rows.push(["budget:acme:20261204 → tokens", C.muted, "per-tenant daily cap"]);
+    rows.forEach(([k, col, sub], i)=>{ const y = 110 + i*38; text(k, 674, y, {size:10.5, mono:true, bold:true, color:col}); text(sub, 674, y+15, {size:9.5, mono:true, color:C.muted}); });
+    // ---- pipeline + worker
+    const pipeP = t<.5 ? phase(t,.14,.26) : phase(t,.74,.84);
+    box(660,330,240,70,{label:"pipeline + LLM", sub:"~1 s · ~2k tokens", glow: pipeP>0&&pipeP<1?C.blue:null});
+    box(660,420,310,70,{label: broken ? "worker" : "worker: leave-policy v2 indexed", sub: broken ? "(not involved)" : "commit → INCR cv:acme", alpha: broken?.4:1, glow: !broken&&t>.5&&t<.6?C.amber:null});
+    // ---- flows
+    const look = t<.32 ? phase(t,.08,.14) : t<.62 ? phase(t,.4,.48) : phase(t,.68,.74);
+    const lookHit = t>=.32 && t<.62;
+    flow(630, 300, 660, 160, look, lookHit ? (broken?C.red:C.green) : C.amber, {label: look>0 ? (lookHit ? "GET → HIT" : "GET → MISS") : "", offset:20});
+    flow(630, 340, 660, 362, pipeP, C.blue, {faint:true});
+    const store = t<.5 ? phase(t,.26,.32) : phase(t,.84,.9);
+    flow(780, 330, 780, 310, store, C.green, {faint:false, packet:false});
+    if (store>0 && store<1) text("SET … EX 3600", 790, 322, {size:10, mono:true, color:C.green});
+    if (!broken) flow(940, 420, 940, 310, phase(t,.5,.56), C.amber, {label:"INCR cv:acme"});
+  }
+};
+
+// ====================================================================
+// STAGE 8 — evaluation (M5)
+// ====================================================================
+const s8types = [["direct",50,C.blue,11],["multi_hop",25,C.violet,6],["temporal",20,C.amber,7],["unanswerable",20,"#94a3b8",5],["conflicting",15,C.pink,7],["acl",20,C.red,4]];
+const s8 = {
+  title: "Evaluation — numbers you can defend", short: "8 · Evaluation", duration: 16,
+  breakLabel: "⚡ Evaluate on the easy corpus",
+  captions: [
+    [0,   "150 golden questions written from the corpus design, not from document wording: 50 direct, 25 multi-hop, 20 temporal, 20 unanswerable, 15 conflicting (4 are 'no-conflict' controls), 20 ACL / isolation."],
+    [.25, "The harness runs the real pipeline. Deterministic checks — abstention, ACL leaks, citation validity — need no model. Correctness is graded by a judge from a different model family (Gemini grading Groq) to avoid self-grading bias."],
+    [.45, "Slice 1 (40 questions): ACL and unanswerable perfect, multi-hop strong, conflicting weakest — the model often reports one value instead of saying the documents disagree. That is the next thing to fix."],
+    [.75, "Retrieval on the realistic corpus: hybrid + exact identifiers is best (0.957). The reranker lowered recall, so it is off. Every change came from a measured miss."],
+    [.9,  "The two numbers that matter most: false-answer rate 0.000 and ACL leaks 0 — the system never answered what it should have refused."],
+  ],
+  brokenCaptions: [
+    [0,   "Breaking point: evaluate on the first, easy corpus — 53 clean documents and a 44-question retrieval set."],
+    [.45, "Every retrieval configuration scores about 1.000. Looks great, teaches nothing: the reranker seems free, identifier search seems fine, noise seems harmless."],
+    [.75, "The realistic 130-document corpus separated them: hybrid 0.957 vs reranked 0.905, and exposed the INC-2026-003 tokeniser bug and facts buried in noisy meeting notes."],
+    [.9,  "Rule: an eval that cannot fail cannot guide you. Make the data realistic, and turn every regression into a new test case."],
+  ],
+  how: "datasets/rag/golden.jsonl · scripts/eval_generation.py (--limit, --ids, --rejudge, --pace) · scripts/eval_retrieval.py · datasets/rag/results/ · note 06",
+  points: [
+    "<b>Two layers.</b> Retrieval eval: recall@k, MRR, ACL leaks, latency per configuration — cheap, deterministic, no LLM. End-to-end eval: the real <code>/ask</code> pipeline on the golden set, with deterministic metrics plus an LLM judge for quality.",
+    "<b>Deterministic metrics carry the safety conclusions.</b> Abstention accuracy, split into <em>false-abstain</em> (refused an answerable question) and <em>false-answer</em> (answered what it should refuse — the dangerous one); citation precision; invented citations dropped; ACL leaks checked by <em>document id</em> against the asking tenant.",
+    "<b>LLM-as-judge, honestly.</b> A different model family (Gemini judging Groq), a strict 0 / 0.5 / 1 rubric, the gold answer in the prompt, correctness judged on the answer text only, faithfulness only against the cited excerpts. The judge never decides security metrics.",
+    "<b>Budgets shape the harness.</b> Groq's free tier is 8k tokens/minute (≈ 2 questions/min) → <code>--pace</code>, <code>--limit</code>, <code>--ids</code> to re-check failures, and <code>--rejudge</code> to grade a finished run without spending answer tokens again.",
+    "<b class='n'>Slice 1 (40/150, Groq answers, Gemini judges):</b> abstention 1.000 · false-answer 0.000 · evidence recall 0.919 · 0 invented citations · 0 ACL leaks · judged correctness 0.756 (ACL 1.00, unanswerable 1.00, multi-hop 0.92, direct 0.75, temporal 0.64, conflicting 0.43) · p50 / p95 984 / 1,639 ms.",
+    "<b class='n'>Eval-driven fixes so far:</b> keyword AND→OR (recall 0.333 → 0.976); exact-identifier retriever (hybrid 0.940 → 0.957); reranker off (it lowered recall to 0.905); tenant-aware leak check (a false leak came from two tenants both owning <code>leave-policy</code>); answer budget 600 → 1,500 (a reasoning model truncated its JSON).",
+    "<b class='t'>Caveat:</b> 40 questions is a slice; per-type n is 4–11, so per-type numbers have wide error bars. The remaining 110 run in daily slices, and the judge still needs calibrating against ~20 hand-graded answers.",
+    "<b class='q'>Interview:</b> “How do you evaluate RAG?” → retrieval metrics plus an end-to-end golden set by question type; deterministic checks for abstention, leaks and citations; a separate-model judge for quality; and every regression becomes a test case.",
+  ],
+  draw(t, broken) {
+    // golden set grid
+    box(30,60,300,300,{label:"", fill:"#121a2b"});
+    text(broken ? "44-question retrieval dev set" : "golden set · 150 questions", 44, 80, {size:12, bold:true, color: broken?C.red:C.cyan});
+    const gp = phase(t,0,.25);
+    if (broken) {
+      for (let i=0;i<44;i++) { if (gp <= i/44) break; const x=45+(i%15)*18, y=100+Math.floor(i/15)*18; ctx.fillStyle=C.green; ctx.fillRect(x,y,15,15); }
+      if (t>.25) text("53 clean docs · 500 chunks", 44, 170, {size:10.5, mono:true, color:C.muted});
+    } else {
+      let idx = 0;
+      s8types.forEach(([name, count, col, measured])=>{
+        for (let j=0;j<count;j++,idx++) {
+          if (gp <= idx/150) continue;
+          const x=45+(idx%15)*18, y=100+Math.floor(idx/15)*18;
+          ctx.globalAlpha = (t>.25 && j>=measured) ? .35 : 1; ctx.fillStyle=col; ctx.fillRect(x,y,15,15); ctx.globalAlpha = 1;
+          if (t>.25 && j<measured) { ctx.strokeStyle="#e2e8f0"; ctx.lineWidth=1; ctx.strokeRect(x+.5,y+.5,14,14); }
+        }
+      });
+      s8types.forEach(([name, count, col], i)=>{ const x=44+(i%2)*140, y=300+Math.floor(i/2)*16; ctx.fillStyle=col; ctx.fillRect(x,y-5,10,10); text(`${name} ${count}`, x+14, y, {size:10, mono:true, color:C.muted}); });
+      if (t>.25) text("outlined = slice 1 (40 measured)", 44, 352, {size:10, mono:true, color:C.text});
+    }
+    // harness
+    const hp = phase(t,.25,.45);
+    box(350,60,290,300,{label:"", fill:"#121a2b"});
+    text("harness", 364, 80, {size:12, bold:true, color:C.cyan});
+    const steps = broken
+      ? [["eval_retrieval.py", "recall@k · MRR · ACL leaks"], ["search() only", "no LLM, no judge"], ["→ every config ≈ 1.000", "saturated"]]
+      : [["eval_generation.py", "--limit · --ids · --pace"], ["answer_question()", "real pipeline · Groq answers"], ["deterministic checks", "abstain · ACL · citations"], ["judge: Gemini 3.5-flash-lite", "different model family"]];
+    steps.forEach(([a,b],i)=>{ if (hp <= i/steps.length) return; const y=96+i*64; box(364,y,262,50,{label:a, sub:b, size:12, glow: (hp>i/steps.length && hp<(i+1)/steps.length)?C.cyan:null, fill: broken&&i===2?"#2a1a1f":C.panel}); if (i>0) flow(495,y-14,495,y,1,C.cyan,{faint:false}); });
+    if (!broken) flow(330, 200, 350, 200, hp, C.cyan, {faint:false});
+    // correctness by type
+    const cp = phase(t,.45,.75);
+    box(660,60,310,300,{label:"", fill:"#121a2b"});
+    text(broken ? "judged correctness" : "slice 1 · judged correctness by type", 674, 80, {size:12, bold:true, color:C.green});
+    if (broken) {
+      if (t>.45) { text("not measurable:", 674, 120, {size:12, color:C.muted}); text("no generation, no judge yet", 674, 140, {size:12, color:C.muted}); }
+    } else {
+      [["ACL",1.00,C.red],["unanswerable",1.00,"#94a3b8"],["multi-hop",0.92,C.violet],["direct",0.75,C.blue],["temporal",0.64,C.amber],["conflicting",0.43,C.pink]].forEach(([nm,v,col],i)=>{
+        const y = 104 + i*40, w = 170*v*Math.min(1, cp*1.2);
+        text(nm, 674, y, {size:11, mono:true, color:C.muted});
+        ctx.fillStyle = "#1e293b"; ctx.fillRect(674, y+9, 170, 12); ctx.fillStyle = col; ctx.fillRect(674, y+9, w, 12);
+        if (cp>0) text(v.toFixed(2), 852, y+15, {size:11, mono:true, bold:true, color: nm==="conflicting"?C.pink:C.text});
+      });
+      if (cp>=1) text("← next fix: surface conflicts", 674, 345, {size:10.5, mono:true, color:C.pink});
+    }
+    // retrieval bars
+    const rp = phase(t,.75,.9);
+    box(30,380,610,130,{label:"", fill:"#121a2b"});
+    text(broken ? "retrieval recall@5 · 53-doc corpus (saturated)" : "retrieval recall@5 · 130-doc corpus · axis 0.80–1.00", 44, 398, {size:12, bold:true, color: broken?C.red:C.cyan});
+    const bars = broken ? [["dense",1.000],["keyword",0.976],["hybrid",1.000],["hybrid + rerank",1.000]] : [["dense",0.905],["keyword + exact",0.871],["hybrid + exact (default)",0.957],["hybrid + rerank",0.905]];
+    bars.forEach(([nm,v],i)=>{ const y=420+i*22, w=Math.max(0,(v-.8)/.2)*300*rp; text(nm, 44, y+6, {size:10.5, mono:true, color:C.muted}); ctx.fillStyle="#1e293b"; ctx.fillRect(230,y,300,12); ctx.fillStyle= broken?C.dim: (i===2?C.green:C.blue); ctx.fillRect(230,y,w,12); if (rp>0) text(v.toFixed(3), 540, y+6, {size:10.5, mono:true, bold:true, color: i===2&&!broken?C.green:C.text}); });
+    // headline badges
+    const bp = phase(t,.9,1);
+    box(660,380,310,130,{label:"", fill:"#121a2b"});
+    text(broken ? "what this hides" : "headline (slice 1)", 674, 398, {size:12, bold:true, color: broken?C.red:C.green});
+    const heads = broken
+      ? [["reranker looked free", C.red], ["INC-2026-003 bug invisible", C.red], ["noisy meeting notes invisible", C.red]]
+      : [["false-answer rate 0.000", C.green], ["ACL leaks 0 · invented cites 0", C.green], ["abstention accuracy 1.000", C.green], ["p50 984 ms · p95 1,639 ms", C.text]];
+    heads.forEach(([s,col],i)=>{ if (bp > i/heads.length) text(s, 674, 424+i*22, {size:11.5, mono:true, bold:true, color:col}); });
+  }
+};
+
+// ====================================================================
+// STAGE 9 — conflicting sources (note 08)
+// ====================================================================
+const s9first = [
+  ["oncall-handbook-v2 › Handover", "10:00 IST · effective 2026-03-01", "in"],
+  ["remote-work-policy-v2 › Key rules", "", "in"],
+  ["oncall-handbook-v1 › Handover", "10:00 IST · 2024 (older copy)", "older near-duplicate"],
+  ["fleet-weekly-05-18 › Notes", "", "in"],
+  ["employee-handbook › 14. Contacts", "", "in"],
+];
+const s9 = {
+  title: "Conflicting sources — see both, say so", short: "9 · Conflicts", duration: 18,
+  breakLabel: "⚡ Only first-pass retrieval",
+  captions: [
+    [0,   "“When do I hand over the pager?” First-pass retrieval returns chunks that look like the QUESTION. The handbook v2 says 10:00 IST. The charter (09:30 IST) and the June decision never show up: they look like the ANSWER, not the question."],
+    [.2,  "Anchor: split the strongest chunks into sentences and let the cross-encoder pick the one that best answers the question. Questions, template boilerplate and section headers are skipped; if nothing scores above 0, stop."],
+    [.35, "Second search with the anchor sentence. A chunk is kept only if dense AND keyword search both return it, and only from documents the first pass did not already bring. Up to 3 reserved context slots."],
+    [.55, "Every evidence header carries the document's date. The model must fill a conflicts field: each differing value with its citation, and resolved_by only if a source explicitly replaces the other."],
+    [.7,  "The server checks the claim: cited evidence was really in the prompt, two different documents, and the values actually differ (10:00 vs 09:30 → numbers (10,0) ≠ (9,30)). A ‘conflict’ that fails any check is dropped."],
+    [.85, "The user sees the answer and a ‘sources disagree’ notice with both documents and the decision that resolves it. /admin/stats counts these: each one is documentation someone should fix."],
+  ],
+  brokenCaptions: [
+    [0,   "Breaking point: the system as it was. Same question, only the first retrieval pass."],
+    [.35, "No second search. The charter and the decision note never reach the model; it cannot report a disagreement it cannot see."],
+    [.55, "The model answers from the first relevant chunk: “Monday 10:00 IST [1]”. The citation is real and valid."],
+    [.85, "Valid citation, wrong today: since 2026-07-06 the handover is 09:30. A citation makes a partial answer look verified. Measured before the fix: 1 of 11 conflict questions mentioned the disagreement."],
+  ],
+  how: "app/retrieval/corroborate.py · app/generation/context.py (dedupe, reserved slots) · service.py (validate_conflicts, value_key) · prompts.py · app/ingestion/parsers.py + metadata.py · note 08",
+  points: [
+    "<b>Why top-k misses the other side.</b> Retrieval ranks chunks by similarity to the <em>question</em>. To notice a disagreement the model needs every chunk that states the same <em>fact</em>, and those look like the answer sentence, not the question. “When do I hand over the pager?” does not resemble “The on-call handover is on Monday at 09:30 IST”.",
+    "<b>Claim-anchored corroboration = pseudo-relevance feedback.</b> Use the first results to write a better second query (Rocchio, RM3). Our second query is the best <em>answer sentence</em>, picked by the cross-encoder from chunks ranked ≤ 8 by any retriever (RRF buries single-retriever winners). Precision filter: dense <b>and</b> keyword must both return a chunk; only documents not already present. No LLM call: <b>69 ms p50, 105 ms p95</b>.",
+    "<b>Three context bugs found on the way.</b> (1) Every PDF chunk had section <code>None</code>, so the ‘duplicate section’ rule let only <em>one chunk per PDF</em> reach the model. (2) v1 ‘₹6,000’ vs v2 ‘₹8,000’ were ‘near-duplicates’ by word overlap; now duplicates need the same numbers too. (3) Between identical copies the first-ranked won, often the superseded v1; now the newer copy keeps the slot.",
+    "<b>Layout-aware PDF parsing + dates.</b> Headings recovered from font size (body = most common size; short and ≥ 15 % larger = heading), running footers dropped, chunks per section: 792 → 1,221 chunks. <code>content_date</code> (effective → last updated → date in title) is stored per version and printed in every evidence header.",
+    "<b>Structured conflicts, verified by the server.</b> The model fills <code>conflicts: [{topic, claims: [{value, cite}], resolved_by}]</code>. <code>validate_conflicts()</code> keeps one only if ≥ 2 claims cite included evidence from ≥ 2 documents and <code>value_key()</code> says the values differ (numbers in order, else content words), so ‘24 days’ vs ‘24 days per year’ is dropped. Strict resolution: only an explicit replacement (newer version, ‘supersedes’, a recorded decision) resolves it; a later ‘updated’ date on a different document does not.",
+    "<b class='n'>Measured:</b> conflict questions where all expected documents reach the model: 0.689 → <b>0.911</b>; all 115 questions with expected docs: 0.929 → 0.958, other types unchanged; 0 forbidden documents. Live, 15 conflict questions (Groq, Gemini judge, same rubric): correctness 0.533 → <b>0.733</b>; conflicts reported 1 → <b>7 of 11</b>; false conflicts on the 4 controls <b>0</b>; cost: p50 1,213 → 1,662 ms (the conflicts JSON adds output tokens). Misses: 2 retrieval failures, 2 questions that name one document, 1 partial-answer abstention.",
+    "<b class='t'>Trade-off:</b> reserved slots can push out a first-pass chunk ranked 7–8 (one multi-hop question lost a document; another gained one). Questions phrased as meta-questions (“any inconsistency…?”) produce no anchor above 0; an LLM-written hypothetical answer (HyDE) could fix that at the cost of a call.",
+    "<b class='q'>Interview:</b> “Two documents disagree. What does your RAG do?” → surface both (second retrieval pass on the answer sentence), make the model report the disagreement as structured data, verify it on the server (two documents, values differ, citations real), resolve only by explicit replacement, show both sources to the user.",
+  ],
+  draw(t, broken) {
+    // ---- left: first pass + anchor
+    box(30,60,300,450,{label:"", fill:"#121a2b"});
+    text("1st pass: chunks like the QUESTION", 44, 80, {size:12.5, bold:true, color:C.cyan});
+    text("“When do I hand over the pager?”", 44, 98, {size:10.5, mono:true, color:C.muted});
+    const fp = phase(t,0,.2);
+    s9first.forEach((r,i)=>{
+      if (fp <= i/s9first.length) return;
+      const y = 112 + i*40, keep = r[2]==="in";
+      box(44,y,272,32,{fill:"#0b1222", r:6, stroke: keep ? (i===0?C.green:"#334155") : "#5b4a1c"});
+      text(r[0], 54, y+11, {size:10, mono:true, color: keep?C.text:C.muted});
+      text(keep ? (r[1] || "(off-topic)") : r[2], 54, y+24, {size:9.5, mono:true, color: keep ? (r[1]?C.green:C.dim) : C.amber});
+    });
+    if (fp >= 1) {
+      box(44,316,272,32,{fill:"#0b1222", r:6, dash:[4,4], stroke:C.red});
+      text("fleet-team-charter › On-call", 54, 327, {size:10, mono:true, color:C.muted});
+      text(broken || t < .5 ? "09:30 IST — not retrieved" : "found by the 2nd pass →", 54, 340, {size:9.5, mono:true, color: broken || t < .5 ? C.red : C.green});
+    }
+    const ap = phase(t,.2,.35);
+    if (!broken && ap > 0) {
+      box(44,362,272,92,{fill:"#0b1222", r:8, glow: ap<1?C.violet:null, stroke:C.violet});
+      text("anchor = best ANSWER sentence", 56, 378, {size:10.5, bold:true, color:C.violet});
+      text("cross-encoder score +9.5 (> 0 → go)", 56, 395, {size:9.5, mono:true, color:C.muted});
+      text("“The on-call handover takes place", 56, 417, {size:10.5, mono:true, color:C.text, alpha:ap});
+      text(" every Monday at 10:00 IST.”", 56, 433, {size:10.5, mono:true, color:C.text, alpha:ap});
+    }
+    if (broken && ap > 0) text("no anchor, no second pass", 56, 400, {size:11, mono:true, color:C.red, bold:true});
+    text("skip: questions · boilerplate · headers", 44, 476, {size:9.5, mono:true, color:C.dim});
+    text("pool: rank ≤ 8 in ANY retriever", 44, 494, {size:9.5, mono:true, color:C.dim});
+
+    // ---- middle: second pass + model output
+    const sp = phase(t,.35,.55), lp = phase(t,.55,.7);
+    box(360,60,270,210,{label:"", fill:"#121a2b", alpha: broken ? .35 : 1});
+    text("2nd pass: search with the anchor", 374, 80, {size:12, bold:true, color: broken ? C.dim : C.green});
+    if (!broken) {
+      flow(316, 400, 360, 160, sp, C.violet, {faint:true});
+      const rows = [
+        ["fleet-team-charter › On-call", true, "dense ✓ keyword ✓ → [6]"],
+        ["fleet-weekly-06-29 › Decisions", true, "dense ✓ keyword ✓ → [7]"],
+        ["oncall-handbook-v1 › Handover", false, "doc already in 1st pass"],
+        ["INC-2026-001 › Summary", false, "keyword only → dropped"],
+      ];
+      rows.forEach((r,i)=>{
+        if (sp <= i/rows.length) return;
+        const y = 96 + i*42;
+        text(r[0], 374, y+8, {size:10, mono:true, color: r[1]?C.text:C.muted});
+        text(r[2], 374, y+23, {size:9.5, mono:true, color: r[1]?C.green:C.amber});
+        if (r[1]) check(612, y+14, 6); else cross(612, y+14, 6);
+      });
+    } else {
+      text("(not in the old system)", 374, 160, {size:11, mono:true, color:C.dim});
+    }
+    flow(495, 270, 495, 290, lp, C.pink, {faint:false, packet:false});
+    box(360,290,270,220,{label:"", fill:"#0b1222", glow: lp>0&&lp<1?C.pink:null, stroke: broken?C.amber:"#334155"});
+    text("LLM → strict JSON (evidence dated)", 374, 308, {size:10.5, bold:true, color:C.pink});
+    if (lp > 0) {
+      const lines = broken
+        ? ['{"answer": "Monday at', '   10:00 IST [1]",', ' "citations": [1],', ' "conflicts": []}']
+        : ['"conflicts": [{', ' "topic": "handover time",', ' "claims": [', '  {"value":"10:00 IST","cite":1},', '  {"value":"09:30 IST","cite":6}],', ' "resolved_by": 7}]'];
+      lines.slice(0, Math.ceil(lines.length*lp)).forEach((l,i)=> text(l, 374, 334+i*21, {size:10.5, mono:true, color: broken ? C.amber : C.text}));
+    }
+
+    // ---- right: server check + what the user sees
+    const vp = phase(t,.7,.85), ep = phase(t,.85,1);
+    box(660,60,310,450,{label:"", fill:"#121a2b"});
+    text(broken ? "server check: citations only" : "server check: is the conflict real?", 674, 80, {size:12, bold:true, color:C.green});
+    flow(630, 400, 660, 140, vp, C.green, {faint:true});
+    const checks = broken
+      ? [["[1] is in the evidence", true]]
+      : [["[1] [6] [7] are in the evidence", true], ["2 different documents", true], ["values differ: (10,0) ≠ (9,30)", true], ["resolved_by [7] is a decision", true]];
+    checks.forEach((c,i)=>{
+      if (vp <= i/checks.length) return;
+      const y = 100 + i*30;
+      check(684, y+8, 6); text(c[0], 700, y+8, {size:10.5, mono:true, color:C.text});
+    });
+    if (ep > 0) {
+      const y = 236;
+      if (!broken) {
+        box(674,y,282,170,{fill:"#0e2a22", r:8, glow: ep>=1?C.green:null});
+        text("⚠ sources disagree: handover time", 688, y+18, {size:11, bold:true, color:C.amber});
+        text("handbook v2 (2026-03): 10:00 IST [1]", 688, y+44, {size:10.5, mono:true});
+        text("team charter (2026-03): 09:30 IST [6]", 688, y+64, {size:10.5, mono:true});
+        text("resolved by [7] fleet-weekly-2026-06-29:", 688, y+94, {size:10.5, mono:true, color:C.green});
+        text("09:30 IST from 2026-07-06", 688, y+112, {size:10.5, mono:true, color:C.green});
+        text("→ use 09:30 today", 688, y+140, {size:12, bold:true, color:C.text});
+      } else {
+        box(674,y,282,170,{fill:"#2a1a1f", r:8, glow: ep>=1?C.amber:null});
+        text("answer (looks verified)", 688, y+18, {size:11, bold:true, color:C.amber});
+        text("“The handover is Monday", 688, y+46, {size:12.5});
+        text(" at 10:00 IST [1].”", 688, y+66, {size:12.5});
+        text("valid citation · wrong since 2026-07-06", 688, y+100, {size:10, mono:true, color:C.red});
+        text("charter + decision never retrieved", 688, y+120, {size:10, mono:true, color:C.red});
+      }
+    }
+    if (ep >= 1) {
+      badge(broken ? "baseline: 1 of 11 conflicts mentioned" : "live: correctness 0.533 → 0.733 · 7/11", 674, 432, broken?C.red:C.green);
+      text(broken ? "the prompt said ‘if evidence conflicts, say so’" : "context recall on conflicts 0.689 → 0.911", 674, 466, {size:10.5, mono:true, color:C.muted});
+      if (!broken) text("+69 ms p50 · no extra LLM call", 674, 486, {size:10.5, mono:true, color:C.muted});
+    }
+  }
+};
+
+// ====================================================================
+// STAGE 10 — Streaming answers (note 09)
+// ====================================================================
+// Measured live (Groq gpt-oss-120b, client-side, ms): one long answer (the on-call conflict question) through both endpoints.
+const S10 = { ask: 2450, evidence: 356, first: 1799, final: 2261, tokens: 859 };
+const s10pieces = ['{"ans', 'wer": "Leave', ' is 24 days', ' [1', ']; carry-over', ' up to 8 [7', '] days."', ', "citations": [1, 7]', '}'];
+const s10shown = ["", "Leave", "Leave is 24 days", "Leave is 24 days", "Leave is 24 days [1]; carry-over", "Leave is 24 days [1]; carry-over up to 8",
+  "Leave is 24 days [1]; carry-over up to 8 days.", "Leave is 24 days [1]; carry-over up to 8 days.", "Leave is 24 days [1]; carry-over up to 8 days."];
+const s10notes = [
+  ["seek: wait for \"answer\": \"", C.muted], ["key found → string mode", C.cyan], ["decode JSON string → show", C.cyan],
+  ["' [1' could become [1] or [12] → hold", C.amber], ["[1] is in the evidence → show", C.green], ["' [7' → hold", C.amber],
+  ["[7] never in evidence → drop + space", C.red], ["closing quote → done", C.muted], ["stream ends → final event", C.violet],
+];
+const s10raw = "(reasoning) user asks about leave… " + s10pieces.join("");
+function s10wrap(s, n) { const out = []; let line = ""; for (const w of s.split(" ")) { if ((line + " " + w).trim().length > n) { out.push(line); line = w; } else line = (line + " " + w).trim(); } if (line) out.push(line); return out; }
+const s10 = {
+  title: "Streaming — show words early, never unchecked ones", short: "10 · Streaming", duration: 18,
+  breakLabel: "⚡ Forward the raw model stream",
+  captions: [
+    [0,   "Without streaming, /ask returns one JSON object at the very end. The user sees a spinner for the whole pipeline: retrieval, the model's hidden reasoning, and every word it writes."],
+    [.2,  "POST /ask/stream runs the same pipeline but sends Server-Sent Events: ‘evidence’ once the provider has accepted the request, ‘thinking’ counts while the model reasons (never the reasoning text), ‘delta’ pieces while it writes, then ‘final’."],
+    [.45, "The model writes strict JSON, cut into arbitrary pieces. AnswerTextStreamer waits for \"answer\": \", decodes the string piece by piece and stops at the closing quote. The client never sees JSON syntax."],
+    [.62, "Citations are checked while streaming: the valid numbers were in the prompt. ' [1' is held until complete, [1] passes, and [7] (never in the evidence) is dropped together with its space."],
+    [.85, "‘final’ is exactly the /ask JSON: validated answer, citations, conflicts, usage. The streamed text equals it (fuzz-tested). If validation abstains, the client replaces what it showed."],
+  ],
+  brokenCaptions: [
+    [0,   "Breaking point: pass whatever the provider sends straight to the browser."],
+    [.45, "The user sees JSON syntax, the model's private reasoning, and a half-written ‘[’ that becomes [7]."],
+    [.62, "[7] was never in the evidence. The final validator removes it, but the user has already read it. For the streamed text, the citation boundary (stage 6) was bypassed."],
+    [.85, "Fix: parse on the server, validate markers inline (the evidence numbers are known up front), send only display text, and make ‘final’ the authoritative answer."],
+  ],
+  how: "app/routers/ask.py (ask_stream) · app/generation/streaming.py (AnswerTextStreamer, sse) · app/llm.py (stream) · service.py (prepare/finish/abandon_answer) · app/static/demo.js · note 09",
+  points: [
+    "<b>Two latencies.</b> <em>Time to first text</em> (the user starts reading) and <em>total</em> (validated answer + citations). Without streaming, the user waits the total for anything. SSE = one HTTP response, <code>text/event-stream</code>, frames separated by a blank line. One direction, plain HTTP: auth headers, proxies and load balancers just work. A WebSocket would be overkill for one answer.",
+    "<b>Same pipeline, same validator.</b> <code>answer_question</code> was split into <code>prepare_answer</code> → <code>check_budget</code> → LLM → <code>finish_answer</code>. /ask calls <code>complete()</code>, /ask/stream calls <code>stream()</code>; everything before and after is shared. Streaming cannot weaken validation, because there is no second validator to drift.",
+    "<b>Inline citation check.</b> <code>AnswerTextStreamer</code> holds back a possible marker (<code>' [1'</code>) until it completes, drops invalid ones with their leading space, and decodes escapes and emoji surrogate pairs across piece boundaries. A test splits the same JSON at 200 random points per encoding: streamed text == <code>strip_invalid_markers(final)</code> every time.",
+    "<b>Status codes before the first byte.</b> Auth, rate limit and daily budget are checked first. Then the endpoint <em>peeks</em> the provider stream (waits for the ‘accepted’ event), so a Groq 429 is still a real <b>503 + Retry-After</b>, not a 200 with an error inside. Only a failure after that becomes an <code>error</code> event.",
+    "<b>Long requests hold resources.</b> The request's DB session is closed before streaming (pool 5 + 10; 15 slow streams would starve everything else), and <code>finish_answer</code> uses a fresh session. Client disconnect → Starlette cancels the generator → in a <em>shielded</em> cancel scope: <code>upstream.aclose()</code> (the model stops generating) + a <code>client_disconnected</code> log row whose estimated tokens count against the budget.",
+    "<b>Thinking indicator: show that the model works, not what it thinks.</b> Providers report hidden reasoning as <code>LLMProgress(pieces, chars)</code> (Groq <code>delta.reasoning</code>, vLLM <code>reasoning_content</code>, Anthropic <code>thinking</code> events). The router sends <code>event: thinking {\"tokens\": chars/4}</code> at most every 150 ms, plus the final count just before the answer. The reasoning text never leaves the server: it is unvalidated and may cite evidence the answer rejects. Live: on an answer Groq sends in one piece, ‘Thinking… ~176 tokens’ fills the 0.5 s that used to be blank.",
+    "<b class='n'>Measured (live, Groq):</b> 8 golden questions, client-side p50: <code>evidence</code> event <b>522 ms</b>, first text <b>1,024 ms</b>, final 1,154 ms; /ask shows nothing until <b>1,124 ms</b>. Behind the first word: retrieval 100 ms (server side), then mostly Groq accepting the request, then <b>588 ms</b> of hidden reasoning; writing takes only 154 ms (max 288), so on short answers the text comes about 0.1 s earlier. Long answer (timeline above, 859 output tokens): first text 1,799 ms vs /ask 2,450 ms. Streamed text == validated final on <b>8 / 8</b>. Disconnect after ‘evidence’ → <code>client_disconnected</code> logged with 1,725 estimated input tokens.",
+    "<b class='t'>Trade-off:</b> the streamed text is provisional. A model that cites only fake sources streams a plausible sentence, and then ‘final’ turns it into an abstention, so the client must replace it. The ‘evidence’ event waits for the provider to accept, which keeps status codes honest at the cost of a later first event.",
+    "<b class='q'>Interview:</b> “How do you stream an answer that must have validated citations?” → the evidence numbers are known before the call, so check each [n] the moment it completes (hold partial ones, drop invalid ones). Extract only the answer string from the streamed JSON. Send an authoritative final event. Close the upstream stream on disconnect.",
+  ],
+  draw(t, broken) {
+    // ---- top: timelines (one long answer, measured)
+    const x0 = 190, x1 = 950, TMAX = Math.max(S10.ask, S10.final) * 1.08;
+    const X = ms => x0 + (x1 - x0) * ms / TMAX;
+    const cur = TMAX * phase(t, 0, .4);
+    box(30, 40, 940, 168, {label:"", fill:"#121a2b"});
+    text(`one long answer (g001), measured live on Groq · ${S10.tokens} output tokens incl. reasoning · client-side ms`, 44, 56, {size:10.5, mono:true, color:C.muted});
+    for (let s = 0; s <= TMAX; s += 500) { const x = X(s); ctx.save(); ctx.strokeStyle = "#1e293b"; ctx.beginPath(); ctx.moveTo(x, 66); ctx.lineTo(x, 182); ctx.stroke(); ctx.restore(); text(`${(s/1000).toFixed(1)} s`, x, 194, {size:9.5, mono:true, color:C.dim, align:"center"}); }
+    // lane A: /ask
+    text("POST /ask", 44, 86, {size:12, bold:true, color:C.text}); text("one JSON at the end", 44, 102, {size:9.5, mono:true, color:C.muted});
+    const ya = 84;
+    box(x0, ya - 10, Math.max(2, X(Math.min(cur, S10.ask)) - x0), 20, {fill:"#1e293b", r:4, stroke:"#334155"});
+    if (cur < S10.ask && t > 0) text("waiting…", X(Math.min(cur, S10.ask)) + 6, ya, {size:10, mono:true, color:C.muted});
+    if (cur >= S10.ask) { box(X(S10.ask) - 4, ya - 10, 8, 20, {fill:C.green, r:3, stroke:C.green}); text(`answer + citations at ${S10.ask.toLocaleString("en-US")} ms`, X(S10.ask) - 8, ya - 18, {size:10, mono:true, color:C.green, align:"right"}); }
+    // lane B: /ask/stream
+    text("POST /ask/stream", 44, 146, {size:12, bold:true, color:C.cyan}); text("SSE events", 44, 162, {size:9.5, mono:true, color:C.muted});
+    const yb = 146;
+    box(x0, yb - 10, Math.max(2, X(Math.min(cur, S10.evidence)) - x0), 20, {fill:"#1e293b", r:4, stroke:"#334155"});
+    if (cur >= S10.evidence) {
+      box(X(S10.evidence), yb - 10, Math.max(2, X(Math.min(cur, S10.first)) - X(S10.evidence)), 20, {fill:"#2a1d33", r:4, stroke:"#5b3a6b"});
+      text(`evidence ${S10.evidence.toLocaleString("en-US")} ms`, X(S10.evidence), yb + 22, {size:9.5, mono:true, color:C.violet, align:"center"});
+      if (cur < S10.first) text(`thinking… ~${Math.round(471 * (cur - S10.evidence) / (S10.first - S10.evidence))} tokens (count only)`, X(S10.evidence) + 6, yb, {size:9.5, mono:true, color:C.pink});
+    }
+    if (cur >= S10.first) {
+      const xe = X(Math.min(cur, S10.final));
+      box(X(S10.first), yb - 10, Math.max(2, xe - X(S10.first)), 20, {fill:"#0e2a33", r:4, stroke:C.cyan});
+      for (let x = X(S10.first) + 4; x < xe - 2; x += 7) { ctx.save(); ctx.fillStyle = C.cyan; ctx.fillRect(x, yb - 4, 3, 8); ctx.restore(); }
+      text(`first words ${S10.first.toLocaleString("en-US")} ms`, X(S10.first), yb - 20, {size:10, mono:true, color:C.cyan, align:"center"});
+    }
+    if (cur >= S10.final) { box(X(S10.final) - 4, yb - 10, 8, 20, {fill:C.green, r:3, stroke:C.green}); text(`final ${S10.final.toLocaleString("en-US")} ms`, X(S10.final) - 8, yb + 22, {size:9.5, mono:true, color:C.green, align:"right"}); }
+    // time cursor
+    if (t > 0 && t < .4) { ctx.save(); ctx.strokeStyle = C.amber; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(cur), 66); ctx.lineTo(X(cur), 182); ctx.stroke(); ctx.restore(); }
+
+    // ---- bottom: raw pieces → streamer → browser
+    const pp = phase(t, .45, .85), k = Math.min(s10pieces.length, Math.floor(pp * s10pieces.length + (pp > 0 ? 1 : 0)));
+    box(30, 224, 290, 300, {label:"", fill:"#121a2b"});
+    text("model output, raw pieces", 44, 242, {size:12, bold:true, color:C.pink});
+    text("(Groq SSE · delta.content)", 44, 258, {size:9.5, mono:true, color:C.muted});
+    if (broken && pp > 0) text("delta.reasoning: user asks about…", 44, 276, {size:10, mono:true, color:C.red});
+    s10pieces.slice(0, k).forEach((p, i) => text(JSON.stringify(p).slice(0, 34), 44, 296 + i * 24, {size:10.5, mono:true, color: broken && /\[7|\[$|\[1$/.test(p) ? C.red : C.text}));
+    flow(320, 374, 350, 374, pp, C.pink, {faint:true, packet:false});
+    box(350, 224, 300, 300, {label:"", fill:"#121a2b", stroke: broken ? C.red : "#334155"});
+    if (!broken) {
+      text("AnswerTextStreamer", 364, 242, {size:12, bold:true, color:C.cyan});
+      text("valid evidence: {1, 2, 3, 4, 5}", 364, 258, {size:9.5, mono:true, color:C.muted});
+      s10notes.slice(0, k).forEach((nt, i) => text(nt[0], 364, 296 + i * 24, {size:10, mono:true, color:nt[1]}));
+    } else {
+      text("raw pass-through", 364, 242, {size:12, bold:true, color:C.red});
+      text("no parsing, no citation check", 364, 258, {size:9.5, mono:true, color:C.muted});
+      if (pp > 0) { cross(500, 380, 22); text("the client gets whatever", 500, 430, {size:10.5, mono:true, color:C.red, align:"center"}); text("the model sends", 500, 446, {size:10.5, mono:true, color:C.red, align:"center"}); }
+    }
+    flow(650, 374, 680, 374, pp, C.cyan, {faint:true, packet:false});
+    box(680, 224, 290, 300, {label:"", fill:"#121a2b"});
+    text("browser (textContent)", 694, 242, {size:12, bold:true, color:C.green});
+    text("event: delta → append", 694, 258, {size:9.5, mono:true, color:C.muted});
+    const fin = phase(t, .85, 1);
+    const shown = broken ? s10raw.slice(0, Math.round(s10raw.length * pp)) : s10shown[Math.max(0, k - 1)] || "";
+    s10wrap(shown, 40).slice(0, 6).forEach((ln, i) => text(ln, 694, 284 + i * 18, {size:10.5, mono:true, color: broken ? (/[{}"]|\[7|reasoning/.test(ln) ? C.red : C.text) : C.text}));
+    if (fin > 0) {
+      if (!broken) {
+        box(694, 404, 262, 104, {fill:"#0e2a22", r:8, glow: fin >= 1 ? C.green : null});
+        text("event: final (= /ask JSON)", 706, 420, {size:10.5, bold:true, mono:true, color:C.green});
+        text("answer == streamed text ✓", 706, 442, {size:10, mono:true, color:C.text});
+        text("[1] leave-policy › Annual leave", 706, 462, {size:10, mono:true, color:C.muted});
+        text("dropped_citations: [7]", 706, 482, {size:10, mono:true, color:C.amber});
+      } else {
+        box(694, 404, 262, 104, {fill:"#2a1a1f", r:8, glow: fin >= 1 ? C.red : null});
+        text("final removes [7]…", 706, 420, {size:10.5, bold:true, mono:true, color:C.red});
+        text("…but the user already read it,", 706, 442, {size:10, mono:true, color:C.text});
+        text("plus JSON and the model's", 706, 462, {size:10, mono:true, color:C.text});
+        text("private reasoning", 706, 482, {size:10, mono:true, color:C.text});
+      }
+    }
+    if (fin >= 1) badge(broken ? "unvalidated text reached the user" : "early words, nothing unchecked", 30, 544, broken ? C.red : C.green);
+  }
+};
+
+const stages = [s1,s2,s3,s4,s5,s6,s7,s8,s9,s10];
+
+// ---------- state / controls ----------
+const st = { i:0, t:0, playing:false, speed:1, broken:false, last:performance.now(), hold:0 };
+const $ = id => document.getElementById(id);
+const stagesEl = $("stages");
+stages.forEach((s,i)=>{ const b=document.createElement("button"); b.innerHTML=`<b>${s.short}</b>${s.title}`; b.onclick=()=>go(i); stagesEl.appendChild(b); });
+function go(i, broken=false){ st.i = clamp(i,0,stages.length-1); st.t=0; st.broken=broken; st.hold=0; st.playing=true; render(); }
+function togglePlay(){ st.playing=!st.playing; render(); }
+$("play").onclick = togglePlay;
+$("fwd").onclick = ()=> go(st.i+1);
+$("back").onclick = ()=> go(st.i-1);
+$("restart").onclick = ()=> go(st.i, st.broken);
+$("break").onclick = ()=> go(st.i, !st.broken);
+$("speed").oninput = e => { st.speed = parseFloat(e.target.value); $("speedv").textContent = st.speed+"×"; };
+window.addEventListener("keydown", e => {
+  if (e.target.tagName==="INPUT") return;
+  if (e.code==="Space") { e.preventDefault(); togglePlay(); }
+  else if (e.key==="ArrowRight") go(st.i+1);
+  else if (e.key==="ArrowLeft") go(st.i-1);
+  else if (e.key==="b"||e.key==="B") go(st.i, !st.broken);
+  else if (e.key==="r"||e.key==="R") go(st.i, st.broken);
+  else if (/^[0-9]$/.test(e.key)) go(e.key === "0" ? 9 : parseInt(e.key)-1);
+});
+
+function caption(){
+  const s = stages[st.i]; const list = st.broken ? s.brokenCaptions : s.captions;
+  let c = list[0]; for (const x of list) if (x[0] <= st.t) c = x;
+  $("what").textContent = (st.broken ? "⚡ " : "") + c[1];
+  $("how").textContent = "code: " + s.how;
+  $("caption").classList.toggle("broken", st.broken);
+}
+let pointsFor = -1;
+function renderPoints(){
+  if (pointsFor === st.i) return; pointsFor = st.i;
+  const ul = $("points"); ul.innerHTML = "";
+  stages[st.i].points.forEach(p => { const li = document.createElement("li"); li.innerHTML = p; if (p.startsWith("<b class='n'>")) li.className="n"; else if (p.startsWith("<b class='t'>")) li.className="t"; else if (p.startsWith("<b class='q'>")) li.className="q"; ul.appendChild(li); });
+}
+function render(){
+  const s = stages[st.i];
+  [...stagesEl.children].forEach((b,i)=> b.classList.toggle("active", i===st.i));
+  $("play").textContent = st.playing ? "❚❚ Pause" : "▶ Play";
+  $("break").textContent = s.breakLabel; $("break").classList.toggle("on", st.broken);
+  $("bar").style.width = (st.t*100)+"%"; $("bar").style.background = st.broken ? C.red : C.cyan;
+  caption(); renderPoints();
+}
+function frame(now){
+  const dt = Math.min(0.05, (now - st.last)/1000); st.last = now; NOW = now/1000;
+  if (st.playing) {
+    if (st.t < 1) st.t = Math.min(1, st.t + dt*st.speed/stages[st.i].duration);
+    else { st.hold += dt*st.speed; if (st.hold > 2.5) { if (st.i < stages.length-1) go(st.i+1); else st.playing=false; } }
+    render();
+  }
+  ctx.fillStyle = C.bg; ctx.fillRect(0,0,W,H);
+  const s = stages[st.i];
+  text(`${st.i+1}/${stages.length} · ${s.title}${st.broken?"  —  breaking point":""}`, 16, 22, {size:12.5, color: st.broken?C.red:C.muted, bold:true});
+  s.draw(st.t, st.broken);
+  requestAnimationFrame(frame);
+}
+render(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

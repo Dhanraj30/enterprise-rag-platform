@@ -1,0 +1,87 @@
+{
+  "summary": {
+    "tag": "gemini-full-retry2",
+    "timestamp": "2026-12-05T16:28:25+00:00",
+    "questions": 1,
+    "errors": 0,
+    "answer_provider": "gemini",
+    "answer_model": "gemini-3.5-flash-lite",
+    "judge": null,
+    "k": 8,
+    "max_context_tokens": 3000,
+    "rerank_enabled": false,
+    "overall": {
+      "abstention_accuracy": 1.0,
+      "false_abstain_rate": 0.0,
+      "false_answer_rate": null,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.333,
+      "correctness": null,
+      "faithfulness": null,
+      "acl_leaks": 0,
+      "hallucinated_citations": 0,
+      "p50_ms": 2623.1,
+      "p95_ms": 2623.1,
+      "llm_p50_ms": 2361.6,
+      "input_tokens": 1813,
+      "output_tokens": 92,
+      "judge_tokens": 0,
+      "cost_usd": 0,
+      "cost_per_question_usd": 0.0
+    },
+    "conflict_detection": null,
+    "by_type": {
+      "direct": {
+        "n": 1,
+        "abstention_accuracy": 1.0,
+        "evidence_recall": 1.0,
+        "citation_precision": 0.333,
+        "correctness": null,
+        "faithfulness": null,
+        "acl_leaks": 0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g135",
+      "type": "direct",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Sev1 declared - how fast must on-call be paged and how often do we post updates?",
+      "gold_answer": "Page on-call via PagerDuty within 5 minutes and post a status update every 30 minutes (war room #inc-<date>).",
+      "answer": "When a Sev1 is declared, the on-call engineer must be paged/respond within 5 minutes [1][2][5], and status updates must be posted every 30 minutes in the war room channel [1][2][5].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.3333333333333333,
+      "cited_docs": [
+        "kafka-msk",
+        "oncall-handbook-v2",
+        "incident-response-runbook"
+      ],
+      "cited_excerpts": [
+        "Runbook: Kafka on MSK > Escalation\n\n\u00b7 Primary on-call engineer, paged through PagerDuty.\n\n\u00b7 Secondary on-call engineer.\n\n\u00b7 Engineering Manager, Fleet platform (Sana Qureshi).\n\n\u00b7 CTO (Rohan Deshpande) for Sev1 incidents that need executive involvement.\n\nSev1 means production is down or there is a data breach; the on-call engineer must respond within 5 minutes and post updates every 30 minutes in the war room channel. Sev2 is degraded service with a 4-hour response, and Sev3 is minor with a next-business-day response. Follow the incident-response-runbook for the full process.",
+        "On-Call Handbook > Responsibilities\n\n\u00b7 Acknowledge pages promptly and follow the incident-response-runbook. Sev1 pages must be answered within 5 minutes.\n\n\u00b7 Keep your laptop and phone with you, with the VPN configured.\n\n\u00b7 Triage alerts, mitigate customer impact, and escalate to the Engineering Manager or CTO when needed.\n\n\u00b7 Update the incident channel every 30 minutes during Sev1.\n\n\u00b7 Write or contribute to the postmortem after Sev1 incidents.",
+        "Incident Response Runbook > Sev1 procedure\n\n1. **Page on-call** through PagerDuty within 5 minutes of detection.\n2. Create a war-room Slack channel named **`#inc-<date>`** (for example `#inc-2026-04-02`).\n3. Assign roles: incident commander, communications lead and scribe.\n4. **Post a status update every 30 minutes** in the war room until resolved.\n5. Mitigate first (rollback, scale up, failover), then investigate.\n6. When stable, announce resolution and keep the channel open for follow-ups.\n7. **Hold a post-mortem within 5 business days**, using the template in the engineering docs."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1813,
+      "output_tokens": 92,
+      "cost_usd": null,
+      "retrieval_ms": 38.4,
+      "llm_ms": 2361.6,
+      "total_ms": 2623.1,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite"
+    }
+  ]
+}

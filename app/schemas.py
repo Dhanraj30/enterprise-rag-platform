@@ -141,6 +141,8 @@ class AskResponse(BaseModel):
     citations: list[CitationOut]
     dropped_citations: list[int]
     conflicts: list[ConflictOut] = []  # default: cached answers from before this field existed still load
+    flagged_evidence: list[int] = []  # evidence [n] containing instruction-like text (prompt-injection detection)
+    removed_links: int = 0  # images, URLs, emails removed: not quoted in any unflagged evidence passage (note 10)
     context: ContextTraceOut | None
     provider: str | None
     model: str | None

@@ -37,7 +37,7 @@ from app import db
 from app.auth import TenantContext
 from app.config import get_settings
 from app.generation.service import answer_question, parse_model_json
-from app.llm import LLMError, LLMProvider, build_provider, get_llm_provider
+from app.llm import LLMError, LLMProvider, LLMRateLimited, build_provider, get_llm_provider
 from app.models import Document, Role, Tenant
 
 GOLDEN = Path(__file__).resolve().parents[1] / "datasets" / "rag" / "golden.jsonl"
@@ -95,7 +95,10 @@ async def judge(llm: LLMProvider, case: dict, answer: str, excerpts: list[str] |
         "Cited excerpts:\n" + ex
     )
     try:
-        res = await llm.complete(JUDGE_SYSTEM, user, max_tokens=200)
+        # 1,000, not 200: a reasoning judge (gpt-oss on Groq) spends output tokens thinking before the JSON verdict
+        res = await llm.complete(JUDGE_SYSTEM, user, max_tokens=1000)
+    except LLMRateLimited as e:
+        return {"correctness": None, "faithfulness": None, "reason": f"judge rate limited: {e}", "judge_tokens": 0}
     except LLMError as e:
         return {"correctness": None, "faithfulness": None, "reason": f"judge error: {e}", "judge_tokens": 0}
     parsed = parse_model_json(res.text) or {}
@@ -194,7 +197,10 @@ def save(summary: dict, rows: list[dict], tag: str) -> Path:
 
 
 async def rejudge(path: Path, tag: str, pace: float) -> None:
-    """Grade an existing results file with the judge model, without re-asking the answering model."""
+    """Grade an existing results file with the judge model, without re-asking the answering model.
+
+    Resumable: rows that already have a verdict are kept, so a run that hits the judge's daily quota can be finished
+    the next day with `--rejudge <the new file>`. Stops after 3 rate-limited verdicts in a row and saves progress."""
     s = get_settings()
     if not s.judge_provider:
         raise SystemExit("set JUDGE_PROVIDER (and JUDGE_MODEL) to re-judge")
@@ -202,17 +208,23 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
     data = json.loads(path.read_text())
     rows, old = data["rows"], data["summary"]
     cases = {json.loads(line)["id"]: json.loads(line) for line in GOLDEN.read_text().splitlines() if line.strip()}
+    limited_in_a_row, graded = 0, 0
     for i, r in enumerate(rows, 1):
-        if "error" in r:
-            continue
-        if pace and i > 1:
+        if "error" in r or r.get("correctness") is not None:
+            continue  # unanswered, or already graded (resume)
+        if limited_in_a_row >= 3:
+            print(f"  judge quota exhausted — stopping at {i}/{len(rows)}; re-run --rejudge on the saved file later")
+            break
+        if pace and graded:
             await asyncio.sleep(pace)
+        graded += 1
         excerpts = r.get("cited_excerpts")
         shown = r["answer"] + ("\n" + render_conflicts(r["conflicts"]) if r.get("conflicts") else "")
         verdict = await judge(judge_llm, cases[r["id"]], shown, excerpts)
         if excerpts is None and not r["abstained"]:
             verdict["faithfulness"] = None  # excerpts were not saved in this run → cannot grade faithfulness fairly
         r.update(verdict)
+        limited_in_a_row = limited_in_a_row + 1 if "rate limited" in (verdict.get("reason") or "") else 0
         print(
             f"  [{i}/{len(rows)}] {r['id']} {r['type']:12} corr={r.get('correctness')} faith={r.get('faithfulness')}  {verdict.get('reason', '')[:90]}"
         )
@@ -225,6 +237,36 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
         k=old["k"],
     )
     summary["rejudged_from"] = str(path)
+    print_report(summary)
+    save(summary, rows, tag)
+
+
+def merge(base: Path, retries: list[Path], tag: str) -> None:
+    """Replace the failed rows of `base` (provider errors) with the same questions' rows from the retry runs.
+
+    Free tiers fail transiently (Gemini 503 "high demand"): re-run only the failed ids with `--ids`, then merge, so
+    the summary covers every question without re-asking the ones that already worked. All runs must use the same
+    prompt and model, or the merged numbers mix two systems."""
+    a = json.loads(base.read_text())
+    fixed: dict[str, dict] = {}
+    for path in retries:  # later files win
+        b = json.loads(path.read_text())
+        for key in ("answer_provider", "answer_model", "k"):
+            if a["summary"][key] != b["summary"][key]:
+                raise SystemExit(f"{key} differs: {a['summary'][key]} vs {b['summary'][key]} ({path})")
+        fixed.update({r["id"]: r for r in b["rows"] if "error" not in r})
+    rows = [fixed.get(r["id"], r) if "error" in r else r for r in a["rows"]]
+    old = a["summary"]
+    summary = summarize(
+        rows,
+        tag=tag,
+        llm_name=old["answer_provider"],
+        llm_model=old["answer_model"],
+        judge_desc=old.get("judge"),
+        k=old["k"],
+    )
+    summary["merged_from"] = [str(p) for p in (base, *retries)]
+    print(f"replaced {sum(1 for r in a['rows'] if 'error' in r and r['id'] in fixed)} failed rows")
     print_report(summary)
     save(summary, rows, tag)
 
@@ -387,8 +429,11 @@ if __name__ == "__main__":
     ap.add_argument(
         "--rejudge", type=Path, default=None, help="grade an existing results JSON with JUDGE_PROVIDER; no answering"
     )
+    ap.add_argument("--merge", type=Path, nargs="+", metavar="FILE", help="BASE RETRY...: fill BASE's failed rows")
     a = ap.parse_args()
-    if a.rejudge:
+    if a.merge:
+        merge(a.merge[0], a.merge[1:], a.tag)
+    elif a.rejudge:
         asyncio.run(rejudge(a.rejudge, a.tag, a.pace))
     else:
         asyncio.run(

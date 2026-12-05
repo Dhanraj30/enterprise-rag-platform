@@ -374,7 +374,7 @@ class FakeLLMProvider:
         yield result
 
     def _answer(self, user: str) -> str:
-        user = user.split("\nEVIDENCE>>>")[0]  # only the evidence block, not the prompt's closing instruction
+        user = user.split("\nEND-EVIDENCE-")[0]  # only the evidence block, not the prompt's closing instruction
         qm = re.search(r"Question:\s*(.*)", user)
         question = qm.group(1) if qm else ""
         qwords = {w for w in _WORD.findall(question.lower()) if len(w) > 3}

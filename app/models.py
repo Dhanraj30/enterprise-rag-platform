@@ -231,6 +231,9 @@ class QueryLog(Base):
     dropped_citation_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     # validated source disagreements in the answer (note 08) — a documentation-debt signal for admins
     conflict_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # prompt-injection monitoring (note 10): evidence passages with instruction-like text; links removed from answers
+    flagged_evidence_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    removed_link_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     hits_considered: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     best_score: Mapped[float | None] = mapped_column(Float)
     llm_provider: Mapped[str | None] = mapped_column(String(30))

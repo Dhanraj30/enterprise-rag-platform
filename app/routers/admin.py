@@ -56,7 +56,9 @@ async def stats(
                        percentile_cont(0.95) WITHIN GROUP (ORDER BY llm_ms)      AS llm_p95_ms,
                        coalesce(sum(dropped_citation_count), 0)                  AS dropped_citations,
                        coalesce(avg(CASE WHEN cache_hit THEN 1 ELSE 0 END), 0)   AS cache_hit_rate,
-                       count(*) FILTER (WHERE conflict_count > 0)                AS answers_with_conflicts
+                       count(*) FILTER (WHERE conflict_count > 0)                AS answers_with_conflicts,
+                       count(*) FILTER (WHERE flagged_evidence_count > 0)        AS answers_with_flagged_evidence,
+                       coalesce(sum(removed_link_count), 0)                      AS removed_links
                   FROM query_logs
                  WHERE tenant_id = :t AND created_at >= now() - make_interval(hours => :hours)
                 """
@@ -94,6 +96,10 @@ async def stats(
             "cache_hit_rate": round(float(q.cache_hit_rate), 3),
             # answers where the documents disagreed: each one points at documentation someone should reconcile
             "answers_with_conflicts": int(q.answers_with_conflicts),
+            # prompt-injection monitoring (note 10): a document trying to instruct the model is a security event —
+            # find it via query_logs and the trace, then fix or remove the document
+            "answers_with_flagged_evidence": int(q.answers_with_flagged_evidence),
+            "removed_links": int(q.removed_links),
         },
         "llm_budget_today": {
             "tokens_used": await cache.tokens_used_today(tenant.tenant_id),
