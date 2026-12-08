@@ -28,7 +28,7 @@ from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import cache, db
+from app import cache, db, tracing
 from app.auth import TenantContext
 from app.config import get_settings
 from app.deps import DbSession
@@ -54,6 +54,7 @@ from app.llm import (
     LLMRateLimited,
     LLMResult,
     get_llm_provider,
+    traced_stream,
 )
 from app.ratelimit import AskLimitedTenant
 from app.schemas import (
@@ -105,9 +106,11 @@ async def _cached(
     session: AsyncSession, tenant: TenantContext, body: AskRequest, model: str, t0: float
 ) -> tuple[str, AskResponse | None]:
     """Cache key = tenant + ACL scope + corpus version + normalised question + mode + top_k + model."""
-    cv = await cache.corpus_version(tenant.tenant_id)
-    key = cache.answer_key(tenant, cv, question=body.question, mode=body.mode, top_k=body.top_k, model=model)
-    hit = await cache.get_answer(key)
+    with tracing.span("cache.lookup") as sp:
+        cv = await cache.corpus_version(tenant.tenant_id)
+        key = cache.answer_key(tenant, cv, question=body.question, mode=body.mode, top_k=body.top_k, model=model)
+        hit = await cache.get_answer(key)
+        sp.set_attributes({"hit": hit is not None, "corpus_version": cv})
     if hit is None:
         return key, None
     total_ms = (time.perf_counter() - t0) * 1000
@@ -241,7 +244,7 @@ async def ask_stream(tenant: AskLimitedTenant, session: DbSession, body: AskRequ
 
     # Open the provider stream and wait for its first event: that is where a 429/5xx from the provider shows up.
     # Until we return, we can still answer with a real status code; afterwards only an `error` event is possible.
-    upstream = llm.stream(SYSTEM_PROMPT, prep.user_prompt, max_tokens=get_settings().max_answer_tokens)
+    upstream = traced_stream(llm, SYSTEM_PROMPT, prep.user_prompt, max_tokens=get_settings().max_answer_tokens)
     try:
         await anext(upstream)
     except LLMError as e:

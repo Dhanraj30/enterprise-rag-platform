@@ -19,7 +19,9 @@ from app.models import Base
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # disable_existing_loggers=False: when migrations run in-process (tests, scripts), the default would silently
+    # switch off every logger that already exists, e.g. the app's `access` log (found in note 12).
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
 target_metadata = Base.metadata

@@ -13,7 +13,7 @@ answers grounded in retrieved evidence with citations, or an honest "not enough 
 ## Stack
 
 Python 3.12 · FastAPI · PostgreSQL 17 + pgvector (dense) + full-text search (sparse) · Redis 7 · SQLAlchemy 2 (async) · Alembic ·
-local ONNX embeddings/reranker (fastembed) · Claude API for generation · Docker Compose · GitHub Actions · pytest
+local ONNX embeddings/reranker (fastembed) · Claude API for generation · OpenTelemetry + Jaeger · Docker Compose · GitHub Actions · pytest
 
 ## Run locally
 
@@ -42,7 +42,7 @@ uv run ruff check . && uv run ruff format .
 | 4 | Generation: provider adapter (Groq / Gemini / Ollama / Claude), context budget + trace, server-validated citations, abstention | ✅ |
 | 5 | Evaluation: golden set, recall@k, faithfulness, latency, cost | 🟡 all 150 answered (Gemini); judging in progress |
 | 6 | Answer quality: conflicting sources ✅, recency signals, query planner for multi-hop | 🟡 |
-| 7 | Guardrails & ops: Redis cache + shared rate limits + token budgets ✅, streaming ✅, prompt-injection defences + red-team eval ✅, row-level security ✅; tracing | 🟡 |
+| 7 | Guardrails & ops: Redis cache + shared rate limits + token budgets ✅, streaming ✅, prompt-injection defences + red-team eval ✅, row-level security ✅, OpenTelemetry tracing ✅ | ✅ |
 | 8 | Deploy on AWS, public demo | ⏳ |
 
 ## Try it
@@ -228,9 +228,31 @@ so tenant transactions now force custom plans; (3) the HNSW index returned ~40 n
 filtering, leaving as few as 21 of 40 requested candidates, so `hnsw.iterative_scan = strict_order` is now set on
 every connection.
 
+## Tracing (Milestone 7)
+
+Every request is one OpenTelemetry trace: FastAPI's server span, auth, cache lookup, each retriever and its SQL,
+corroboration, context assembly, the injection scan, the LLM call (GenAI attributes: model, input/output tokens,
+finish reason, time to first token) and validation. Indexing jobs are their own traces, linked to the upload that
+queued them (the upload's `traceparent` is stored on the job row). Responses carry `X-Trace-ID`, and every JSON log line
+carries `trace_id`. Spans hold counts, lengths and ids only: never question, document or answer text (tested).
+
+```bash
+docker compose up -d jaeger                    # UI http://localhost:16686
+TRACING=otlp uv run uvicorn app.main:app       # or: the full Compose stack, which sets TRACING=otlp
+uv run python -m scripts.measure_tracing show <X-Trace-ID>   # a trace as a tree in the terminal
+```
+
+![One /ask in Jaeger: 20 spans, the LLM call is 99% of the time](docs/jaeger-ask-trace.png)
+
+Measured (`scripts/measure_tracing.py overhead`: two servers side by side, off vs otlp, 61 questions × 3 rounds on
+`/search`, ~13 spans per request): **+0.4–0.6 ms at p50** (3–5 % of a 12 ms request; under 0.1 % of an `/ask`),
+all 194 traces exported. The first trace showed a 182 ms gap that no span covered on a fresh server's first request:
+lazy ONNX model loading. The models now load at startup, and a new replica's first `/search` went from
+222–229 ms to 28–37 ms.
+
 ## Production features
 
-Request ids (`X-Request-ID` in/out) with JSON structured logs · `/health` (liveness) and `/ready` (DB, pgvector, schema
+Request ids (`X-Request-ID` in/out) with JSON structured logs (request id, tenant, trace id) · `/health` (liveness) and `/ready` (DB, pgvector, schema
 at latest migration, LLM configured, queue depth) · per-API-key token-bucket rate limits with `Retry-After` · stale-job
 reaper (lease) · document versioning: `PUT /documents/{id}` keeps the old version searchable until the new one is
 indexed, then retires it atomically · `/admin/stats` (abstain rate, p50/p95, tokens, cost) · safe 500 envelope ·

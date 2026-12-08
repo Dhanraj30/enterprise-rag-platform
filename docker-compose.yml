@@ -12,6 +12,9 @@ x-app-env: &app-env
   JUDGE_PROVIDER: ${JUDGE_PROVIDER:-}
   REDIS_URL: redis://redis:6379/0
   TENANT_DAILY_TOKEN_BUDGET: ${TENANT_DAILY_TOKEN_BUDGET:-0}
+  # Tracing (note 12): spans go to the jaeger service below; UI at http://localhost:16686. TRACING=off to disable.
+  TRACING: ${TRACING:-otlp}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
 
 services:
   db:
@@ -42,6 +45,14 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Trace collector + UI (Jaeger v2, in-memory storage: traces are lost on restart, fine for dev and demos).
+  # Receives OTLP over HTTP on 4318 from the api and the worker; the UI is http://localhost:16686.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "16686:16686" # UI + query API
+      - "4318:4318" # OTLP/HTTP (also used by the app when it runs on the host: TRACING=otlp)
 
   api:
     build: .

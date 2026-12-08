@@ -20,10 +20,11 @@ import signal
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+from opentelemetry import trace
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import db
+from app import db, tracing
 from app.config import get_settings
 from app.deps import get_storage
 from app.embeddings import get_embedding_provider
@@ -65,6 +66,18 @@ async def claim_job(session: AsyncSession) -> UUID | None:
 async def process_job(session: AsyncSession, job_id: UUID) -> None:
     job = await session.get(IngestionJob, job_id)
     assert job is not None
+    # Each job is the root of its own trace (CONSUMER span), linked to the upload request that queued it.
+    with tracing.tracer.start_as_current_span(
+        "ingest.job",
+        kind=trace.SpanKind.CONSUMER,
+        links=tracing.link_to(job.traceparent),
+        attributes={"job.id": str(job.id), "job.attempt": job.attempts, "tenant": str(job.tenant_id)},
+    ) as span:
+        await _process_job(session, job, span)
+
+
+async def _process_job(session: AsyncSession, job: IngestionJob, span: trace.Span) -> None:
+    job_id = job.id
     version = await session.get(DocumentVersion, job.document_version_id)
     assert version is not None
     document = await session.get(Document, version.document_id)
@@ -85,6 +98,7 @@ async def process_job(session: AsyncSession, job_id: UUID) -> None:
         assert job is not None and document is not None
         job.last_error = f"{type(e).__name__}: {e}"[:2000]
         job.finished_at = datetime.now(UTC)
+        tracing.record_error(e)
         if job.attempts >= job.max_attempts:
             job.status = JobStatus.DEAD
             document.status = DocumentStatus.FAILED
@@ -94,11 +108,13 @@ async def process_job(session: AsyncSession, job_id: UUID) -> None:
             job.run_after = datetime.now(UTC) + backoff(job.attempts)
             document.status = DocumentStatus.PENDING
             log.warning("job %s failed (attempt %d), retry at %s: %s", job.id, job.attempts, job.run_after, e)
+        span.set_attribute("job.outcome", job.status.value)
         await session.commit()
         return
 
     job.status = JobStatus.SUCCEEDED
     job.finished_at = datetime.now(UTC)
+    span.set_attributes({"job.outcome": "succeeded", "chunks": n})
     await session.commit()
     log.info("job %s succeeded: %d chunks", job.id, n)
 
@@ -156,7 +172,9 @@ async def main() -> None:
     from app.observability import configure_logging
 
     configure_logging(settings.log_level, json_logs=settings.json_logs)
+    tracing.configure(settings.tracing, service_name="contextiq-worker", endpoint=settings.otel_exporter_otlp_endpoint)
     await db.init_engine(settings.database_url)
+    tracing.instrument_engine(db.engine)
     from app import cache
 
     await cache.init_redis(settings.redis_url)  # the worker bumps corpus versions after indexing
@@ -178,6 +196,7 @@ async def main() -> None:
                     pass
     finally:
         await db.dispose_engine()
+        tracing.shutdown()  # flush queued spans before the process exits
         log.info("worker stopped")
 
 

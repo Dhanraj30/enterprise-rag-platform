@@ -16,6 +16,7 @@ from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import tracing
 from app.auth import TenantContext
 from app.config import get_settings
 from app.embeddings import EmbeddingProvider
@@ -55,45 +56,56 @@ async def search(
     t0 = time.perf_counter()
     timings: dict[str, float] = {}
     pool = max(CANDIDATE_POOL, top_k)
-
-    dense: list[Candidate] = []
-    keyword: list[Candidate] = []
-    if mode in ("dense", "hybrid"):
-        t = time.perf_counter()
-        qvec = await asyncio.to_thread(embedder.embed_query, query)
-        timings["embed_query"] = (time.perf_counter() - t) * 1000
-        t = time.perf_counter()
-        dense = await dense_search(session, tenant, qvec, pool)
-        timings["dense"] = (time.perf_counter() - t) * 1000
-    if mode in ("keyword", "hybrid"):
-        t = time.perf_counter()
-        keyword = await keyword_search(session, tenant, query, pool)
-        timings["keyword"] = (time.perf_counter() - t) * 1000
-
-    # Identifier-shaped tokens (INC-2026-003, FLEET-4821, fleet.telemetry.v2) get a literal-match retriever as well;
-    # neither embeddings nor the stemmed text index can find these reliably.
-    exact: list[Candidate] = []
     identifiers = extract_identifiers(query)
-    if identifiers and mode in ("keyword", "hybrid"):
-        t = time.perf_counter()
-        exact = await exact_search(session, tenant, identifiers, pool)
-        timings["exact"] = (time.perf_counter() - t) * 1000
 
-    if mode == "hybrid":
-        candidates = rrf_fuse(dense, keyword, exact) if exact else rrf_fuse(dense, keyword)
-    elif mode == "keyword":
-        candidates = rrf_fuse(keyword, exact) if exact else keyword
-    else:
-        candidates = dense
+    # One span per stage. `tracing.span(..., timings)` also writes the stage's ms into `timings`, so the
+    # `timings_ms` the API returns and the trace are the same measurement. Attributes: counts and lengths only.
+    with tracing.span(
+        "retrieve", mode=mode, top_k=top_k, rerank=bool(rerank), query_chars=len(query), identifiers=len(identifiers)
+    ) as root:
+        dense: list[Candidate] = []
+        keyword: list[Candidate] = []
+        if mode in ("dense", "hybrid"):
+            with tracing.span("retrieve.embed_query", timings, model=type(embedder).__name__):
+                qvec = await asyncio.to_thread(embedder.embed_query, query)
+            with tracing.span("retrieve.dense", timings, pool=pool) as sp:
+                dense = await dense_search(session, tenant, qvec, pool)
+                sp.set_attribute("results", len(dense))
+        if mode in ("keyword", "hybrid"):
+            with tracing.span("retrieve.keyword", timings, pool=pool) as sp:
+                keyword = await keyword_search(session, tenant, query, pool)
+                sp.set_attribute("results", len(keyword))
 
-    if rerank and candidates:
-        t = time.perf_counter()
-        candidates = candidates[:pool]  # hybrid can fuse up to 2×pool unique chunks; rerank cost is linear in count
-        scores = await asyncio.to_thread(reranker.score, query, [c.text for c in candidates])
-        for cand, s in zip(candidates, scores, strict=True):
-            cand.score = s
-        candidates.sort(key=lambda c: c.score, reverse=True)
-        timings["rerank"] = (time.perf_counter() - t) * 1000
+        # Identifier-shaped tokens (INC-2026-003, FLEET-4821, fleet.telemetry.v2) get a literal-match retriever as
+        # well; neither embeddings nor the stemmed text index can find these reliably.
+        exact: list[Candidate] = []
+        if identifiers and mode in ("keyword", "hybrid"):
+            with tracing.span("retrieve.exact", timings, identifiers=len(identifiers)) as sp:
+                exact = await exact_search(session, tenant, identifiers, pool)
+                sp.set_attribute("results", len(exact))
+
+        if mode == "hybrid":
+            candidates = rrf_fuse(dense, keyword, exact) if exact else rrf_fuse(dense, keyword)
+        elif mode == "keyword":
+            candidates = rrf_fuse(keyword, exact) if exact else keyword
+        else:
+            candidates = dense
+
+        if rerank and candidates:
+            with tracing.span("retrieve.rerank", timings) as sp:
+                candidates = candidates[:pool]  # hybrid can fuse up to 2×pool unique chunks; cost is linear in count
+                sp.set_attribute("candidates", len(candidates))
+                scores = await asyncio.to_thread(reranker.score, query, [c.text for c in candidates])
+                for cand, s in zip(candidates, scores, strict=True):
+                    cand.score = s
+                candidates.sort(key=lambda c: c.score, reverse=True)
+        root.set_attributes(
+            {
+                "candidates": len(candidates),
+                "hits": min(top_k, len(candidates)),
+                "documents": _distinct_docs(candidates[:top_k]),
+            }
+        )
 
     return SearchResult(
         hits=candidates[:top_k],
@@ -102,3 +114,7 @@ async def search(
         latency_ms=(time.perf_counter() - t0) * 1000,
         timings_ms=timings,
     )
+
+
+def _distinct_docs(hits: list[Candidate]) -> int:
+    return len({h.document_id for h in hits})

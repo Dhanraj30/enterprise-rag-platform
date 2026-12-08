@@ -10,7 +10,7 @@ Python 3.12, FastAPI, PostgreSQL + **pgvector** (vectors, HNSW) + Postgres full-
 `fake` providers for tests), local disk / S3 for files, minimal UI, structured logs + OpenTelemetry, Docker Compose,
 AWS (ECS or EC2 + RDS + S3), pytest (own `*_test` database, migrations applied, tables truncated per test).
 
-Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ streaming ✅ M7 prompt injection ✅ RLS ✅ (2026-12-09). Corpus 130 docs /
+Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ streaming ✅ M7 prompt injection ✅ RLS ✅ tracing ✅ (2026-12-09). Corpus 130 docs /
 3 tenants / 3 formats / 1,221 chunks (PDF headings from font size since 2026-12-05; re-index: scripts/reindex.py). Retrieval eval (61 q, k=5, production path = tenant session + RLS, 2026-12-09): hybrid+exact recall 0.948 / MRR 0.822
 (default; dense 0.931, keyword 0.914 after deterministic tie-break); MiniLM reranker measured not worth it → RERANK_ENABLED=false. Golden set: datasets/rag/golden.jsonl (150 q, 6 types). Harness: scripts/eval_generation.py
 (JUDGE_PROVIDER must differ from LLM_PROVIDER). Budget: Groq free ≈ 60 questions/day → run eval in slices (--limit/--types).
@@ -47,6 +47,16 @@ for sessions with info["tenant_id"]; auth.bind_tenant after key lookup; db.tenan
 Worker/scripts/migrations run as owner (bypass). All connections: hnsw.iterative_scan=strict_order. Evals run
 through tenant sessions. ALWAYS add an RLS policy for a new tenant table (tests/test_rls.py catalog test fails otherwise).
 ORDER BY in retrievers needs a deterministic tie-breaker (chunk id).
+
+Tracing (2026-12-09, note 12, app/tracing.py): TRACING=off|console|otlp (OTLP/HTTP → Jaeger 2.23 in compose, UI :16686,
+query API /api/v3). FastAPI ≥ 0.165 creates the SERVER span itself once a provider is installed: do NOT add another;
+the middleware only enriches it + sets X-Trace-ID; JsonFormatter adds trace_id/span_id. Stage spans via
+tracing.span(name, timings) (also fills timings_ms); SQL spans from engine events (statement only, never params, only
+under a recording parent); LLM calls go through llm.traced_complete / traced_stream (GenAI attrs; never attach a
+context across a yield). Worker: ingest.job CONSUMER root, linked via ingestion_jobs.traceparent. NO question/doc/
+answer/key text in spans (tested). app.main.warm_models loads ONNX models at startup (cold start found by tracing).
+Tenant for access logs comes from request.state (BaseHTTPMiddleware child task). migrations/env.py keeps existing
+loggers. scripts/measure_tracing.py: overhead +0.4–0.6 ms p50 on /search.
 
 LLM (M4): `LLMProvider` adapter — Anthropic SDK (claude-haiku-5-5, effort low, cached system prompt) · OpenAI-compatible client
 for Groq (dev default, free) / Gemini / Ollama · fake for tests. Strict JSON answer; citations validated server-side; uncited

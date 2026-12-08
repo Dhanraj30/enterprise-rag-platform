@@ -7,6 +7,10 @@ Production rules this enforces:
 - Unhandled exceptions never leak stack traces to clients: a JSON `{"error": ..., "request_id": ...}` with 500,
   while the full traceback goes to the log with the same request id.
 - Basic security headers on every response.
+- Tracing (app/tracing.py, note 12): FastAPI ≥ 0.165 creates the OpenTelemetry server span itself, outside every
+  middleware, as soon as a tracer provider is installed (W3C `traceparent` continued, route-template names, ends
+  after the last body byte). This middleware only enriches it (request id, tenant) and returns its trace id as
+  `X-Trace-ID`; every log line carries the same trace id, so a log line leads to its trace and back.
 """
 
 import contextvars
@@ -18,7 +22,10 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from opentelemetry import trace
 from starlette.middleware.base import BaseHTTPMiddleware
+
+from app import tracing
 
 request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 tenant_var: contextvars.ContextVar[str] = contextvars.ContextVar("tenant", default="-")
@@ -40,6 +47,9 @@ class JsonFormatter(logging.Formatter):
             "request_id": request_id_var.get(),
             "tenant": tenant_var.get(),
         }
+        ids = tracing.current_ids()
+        if ids:
+            out["trace_id"], out["span_id"] = ids
         for k, v in record.__dict__.items():
             if k not in self._skip and not k.startswith("_"):
                 out[k] = v
@@ -69,6 +79,8 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         token = request_id_var.set(rid)
         tenant_var.set("-")
         start = time.perf_counter()
+        span = trace.get_current_span()  # FastAPI's server span (non-recording when tracing is off)
+        span.set_attribute("request.id", rid)
         try:
             response = await call_next(request)
         except Exception:
@@ -78,7 +90,13 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         finally:
             request_id_var.reset(token)
         elapsed_ms = (time.perf_counter() - start) * 1000
+        # The endpoint runs in a child task (BaseHTTPMiddleware), so a contextvar it sets is invisible here;
+        # request.state is the scope's shared dict, so auth leaves the tenant there for us (app/auth.py).
+        tenant = getattr(request.state, "tenant_id", "-")
+        span.set_attribute("tenant", tenant)
         response.headers["X-Request-ID"] = rid
+        if ids := tracing.current_ids_of(span):
+            response.headers["X-Trace-ID"] = ids[0]
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -90,8 +108,8 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                 "method": request.method,
                 "path": request.url.path,
                 "status": response.status_code,
-                "ms": round(elapsed_ms, 1),
-                "tenant": tenant_var.get(),
+                "ms": round(elapsed_ms, 1),  # until the headers; a streamed body continues (the span covers it)
+                "tenant": tenant,
             },
         )
         return response

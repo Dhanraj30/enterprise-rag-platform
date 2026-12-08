@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import tracing
 from app.auth import TenantContext
 from app.embeddings import EmbeddingProvider
 from app.rerank import Reranker
@@ -97,17 +98,20 @@ async def corroborate(
     if not sentences:
         result.skipped_reason = "no candidate sentences"
         return result
-    scores = await asyncio.to_thread(reranker.score, question, sentences)
+    with tracing.span("corroborate.pick_anchor", sentences=len(sentences)):  # cross-encoder over answer sentences
+        scores = await asyncio.to_thread(reranker.score, question, sentences)
     best = max(range(len(sentences)), key=lambda i: scores[i])
     result.anchor, result.anchor_score = sentences[best], float(scores[best])
     if result.anchor_score <= MIN_ANCHOR_SCORE:
         result.skipped_reason = "no sentence clearly answers the question"
         result.ms = (time.perf_counter() - t0) * 1000
+        tracing.set_attrs(skipped_reason=result.skipped_reason)
         return result
 
-    anchor_vec = await asyncio.to_thread(embedder.embed_query, result.anchor)
-    dense = await dense_search(session, tenant, anchor_vec, SECOND_PASS_K)
-    keyword = await keyword_search(session, tenant, result.anchor, SECOND_PASS_K)
+    with tracing.span("corroborate.search", k=SECOND_PASS_K):
+        anchor_vec = await asyncio.to_thread(embedder.embed_query, result.anchor)
+        dense = await dense_search(session, tenant, anchor_vec, SECOND_PASS_K)
+        keyword = await keyword_search(session, tenant, result.anchor, SECOND_PASS_K)
     keyword_ids = {c.chunk_id for c in keyword}
     docs = {h.document_id for h in hits[:first_pass_top]}  # sources the model will already see
     for c in dense:  # dense order: closest to the anchor sentence first
@@ -121,4 +125,5 @@ async def corroborate(
     if not result.added:
         result.skipped_reason = "no other source states this"
     result.ms = (time.perf_counter() - t0) * 1000
+    tracing.set_attrs(skipped_reason=result.skipped_reason)
     return result

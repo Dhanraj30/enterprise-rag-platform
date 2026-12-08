@@ -21,6 +21,10 @@ Streaming (note 09): `stream()` is an async generator that yields
                             text itself is never passed on (it is unvalidated and may restate evidence verbatim)
     LLMDelta(text) …        pieces of the model's visible output, in order
     LLMResult               last: the full text, token usage, truncation flag — exactly what complete() returns
+
+Tracing (note 12): callers use `traced_complete` / `traced_stream`, which wrap any provider in one `chat {model}`
+span with the OpenTelemetry GenAI attributes (provider, model, token usage, finish reason) and, for streams, the
+time to the first answer token. Prompt and answer text are never put in the span.
 """
 
 import asyncio
@@ -34,7 +38,9 @@ from functools import lru_cache
 from typing import Protocol
 
 import httpx
+from opentelemetry import trace
 
+from app import tracing
 from app.config import Settings, get_settings
 
 log = logging.getLogger(__name__)
@@ -221,6 +227,7 @@ class OpenAICompatProvider:
         if attempt >= self.MAX_429_RETRIES or wait > self.MAX_WAIT_SECONDS:
             raise LLMRateLimited(f"{self.name} rate limited: {body_text[:200]}", retry_after=wait)
         log.warning("%s rate limited (429); retry %d in %.1fs", self.name, attempt + 1, wait)
+        tracing.event("llm.rate_limited", attempt=attempt + 1, retry_in_s=round(wait, 2))
         await asyncio.sleep(wait)
 
     async def complete(self, system: str, user: str, *, max_tokens: int) -> LLMResult:
@@ -445,3 +452,83 @@ def estimate_cost_usd(s: Settings, provider: str, input_tokens: int, output_toke
     if inp is None:
         return None
     return round(input_tokens / 1e6 * inp + output_tokens / 1e6 * (out or 0.0), 6)
+
+
+# --- tracing wrappers ------------------------------------------------------------------------------------------
+
+
+def _request_attrs(llm: LLMProvider, system: str, user: str, max_tokens: int) -> dict:
+    # gen_ai.* = OpenTelemetry GenAI semantic conventions, so any tracing backend knows these are LLM calls.
+    # gen_ai.system is the older name of gen_ai.provider.name; both are set for older backends.
+    return {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": llm.name,
+        "gen_ai.system": llm.name,
+        "gen_ai.request.model": llm.model,
+        "gen_ai.request.max_tokens": max_tokens,
+        "gen_ai.request.temperature": 0,
+        "llm.prompt_chars": len(system) + len(user),  # a length, never the prompt itself
+    }
+
+
+def _record_result(span: trace.Span, r: LLMResult) -> None:
+    span.set_attributes(
+        {
+            "gen_ai.response.model": r.model,
+            "gen_ai.usage.input_tokens": r.input_tokens,
+            "gen_ai.usage.output_tokens": r.output_tokens,
+            "gen_ai.response.finish_reasons": ["length" if r.truncated else "stop"],
+            "llm.output_chars": len(r.text),
+        }
+    )
+
+
+async def traced_complete(llm: LLMProvider, system: str, user: str, *, max_tokens: int) -> LLMResult:
+    with tracing.span(f"chat {llm.model}", kind="client", **_request_attrs(llm, system, user, max_tokens)) as sp:
+        r = await llm.complete(system, user, max_tokens=max_tokens)
+        _record_result(sp, r)
+        return r
+
+
+async def traced_stream(
+    llm: LLMProvider, system: str, user: str, *, max_tokens: int
+) -> AsyncGenerator[StreamEvent, None]:
+    """`llm.stream()` inside one span. The span is current only while we wait for the next event (attach and detach
+    in the same step), never across a `yield`: a context attached inside a generator and detached after the consumer
+    has moved on (or from the cleanup task on disconnect) corrupts the context of whoever runs next."""
+    span = tracing.tracer.start_span(
+        f"chat {llm.model}", kind=trace.SpanKind.CLIENT, attributes=_request_attrs(llm, system, user, max_tokens)
+    )
+    inner = llm.stream(system, user, max_tokens=max_tokens)
+    t = time.perf_counter()
+    first_reasoning = first_text = False
+    finished = False
+    try:
+        while True:
+            with trace.use_span(span, end_on_exit=False):
+                try:
+                    ev = await anext(inner)
+                except StopAsyncIteration:
+                    break
+            ms = round((time.perf_counter() - t) * 1000, 1)
+            if isinstance(ev, LLMResult):
+                _record_result(span, ev)
+                finished = True
+            elif isinstance(ev, LLMProgress) and not first_reasoning:
+                first_reasoning = True
+                span.add_event("first_reasoning", {"ms": ms})
+            elif isinstance(ev, LLMDelta):
+                if not ev.text:
+                    span.add_event("accepted", {"ms": ms})  # the provider returned 200 and started the stream
+                elif not first_text:
+                    first_text = True
+                    span.set_attribute("llm.time_to_first_token_ms", ms)
+                    span.add_event("first_token", {"ms": ms})
+            if isinstance(ev, LLMProgress):
+                span.set_attribute("llm.reasoning_chars", ev.chars)
+            yield ev
+    finally:
+        if not finished:
+            span.set_attribute("llm.cancelled", True)  # client left / error: the provider may still bill
+        await inner.aclose()
+        span.end()

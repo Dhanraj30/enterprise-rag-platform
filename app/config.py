@@ -47,6 +47,11 @@ class Settings(BaseSettings):
 
     # Ops
     json_logs: bool = True
+    # Tracing (M7, note 12): off | console | otlp. OTLP = OpenTelemetry's wire protocol; the endpoint is the collector's
+    # base URL (Jaeger in docker-compose accepts OTLP/HTTP on :4318, UI on :16686).
+    tracing: Literal["off", "console", "otlp"] = "off"
+    otel_exporter_otlp_endpoint: str = "http://localhost:4318"
+    otel_service_name: str = "contextiq-api"
     rate_limit_per_minute: int = 120  # per API key, all endpoints
     ask_rate_limit_per_minute: int = 20  # per API key, /ask only (LLM cost)
 

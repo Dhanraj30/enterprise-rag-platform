@@ -11,6 +11,7 @@ from httpx import AsyncClient
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from starlette.requests import Request
 
 from app import db, worker
 from app.auth import get_current_tenant
@@ -56,7 +57,9 @@ async def test_authentication_switches_the_request_session_into_the_tenant(
 ) -> None:
     ids = await seed(client, tenants)
     async with db.SessionLocal() as s:
-        ctx = await get_current_tenant(s, x_api_key=tenants["orbit"].member["X-API-Key"])
+        request = Request({"type": "http", "headers": []})
+        ctx = await get_current_tenant(request, s, x_api_key=tenants["orbit"].member["X-API-Key"])
+        assert request.state.tenant_id == str(ids["orbit"])  # for the access log line
         assert ctx.tenant_id == ids["orbit"]
         assert await s.scalar(text("SELECT current_user")) == db.TENANT_ROLE
         assert await s.scalar(text("SELECT current_setting('app.tenant_id')")) == str(ids["orbit"])

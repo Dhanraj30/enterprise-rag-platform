@@ -13,12 +13,13 @@ from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import bind_tenant, get_session
 from app.models import ApiKey, Role
+from app.observability import tenant_var
 
 KEY_PREFIX = "ciq_"  # makes keys recognisable in logs/secret scanners
 
@@ -45,6 +46,7 @@ def hash_api_key(key: str) -> str:
 
 
 async def get_current_tenant(
+    request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
     x_api_key: Annotated[str | None, Header()] = None,
 ) -> TenantContext:
@@ -61,6 +63,9 @@ async def get_current_tenant(
 
     # Everything after authentication runs inside the tenant: Postgres row-level security (note 11).
     await bind_tenant(session, api_key.tenant_id)
+    # For log lines: the contextvar covers this request's task, request.state the middleware's access log line.
+    tenant_var.set(str(api_key.tenant_id))
+    request.state.tenant_id = str(api_key.tenant_id)
     return TenantContext(tenant_id=api_key.tenant_id, role=api_key.role, api_key_id=api_key.id)
 
 

@@ -28,14 +28,14 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import cache
+from app import cache, tracing
 from app.auth import TenantContext
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.embeddings import get_embedding_provider
 from app.generation.context import ContextTrace, assemble, render_evidence
 from app.generation.guard import contacts_in, leaks_instructions, new_boundary, sanitize_links, scan_injection
 from app.generation.prompts import SYSTEM_PROMPT, build_user_prompt
-from app.llm import LLMError, LLMProvider, LLMResult, estimate_cost_usd
+from app.llm import LLMError, LLMProvider, LLMResult, estimate_cost_usd, traced_complete
 from app.models import QueryLog
 from app.rerank import get_reranker
 from app.retrieval.corroborate import Corroboration, corroborate
@@ -280,6 +280,7 @@ async def prepare_answer(
     # 2. weak-evidence gate (no LLM call)
     if not res.hits or (best is not None and best < s.abstain_min_score):
         reason = "no_evidence" if not res.hits else "weak_evidence"
+        tracing.event("rag.gate_abstained", reason=reason, best_score=best)
         result = AnswerResult(
             question=question,
             answer="I could not find sufficient evidence in the documents available to you to answer this question.",
@@ -307,28 +308,36 @@ async def prepare_answer(
     # 3. corroboration: a second pass for other sources that state the same fact (so disagreements are visible)
     corr: Corroboration | None = None
     if s.corroboration_enabled:
-        corr = await corroborate(
-            session,
-            tenant,
-            question,
-            res.hits,
-            embedder=get_embedding_provider(),
-            reranker=get_reranker(),
-            first_pass_top=top_k,
-        )
+        with tracing.span("rag.corroborate") as sp:
+            corr = await corroborate(
+                session,
+                tenant,
+                question,
+                res.hits,
+                embedder=get_embedding_provider(),
+                reranker=get_reranker(),
+                first_pass_top=top_k,
+            )
+            sp.set_attribute("added", len(corr.added))
         res.timings_ms["corroboration"] = corr.ms
         retrieval_ms += corr.ms
 
     # 4. context assembly + prompt
-    trace = assemble(
-        res.hits,
-        max_tokens=s.max_context_tokens,
-        max_items=top_k,
-        max_per_document=s.max_chunks_per_document,
-        corroborating=corr.added if corr else None,
-    )
-    for e in trace.included:  # prompt-injection detection: mark it in the prompt, report it, count it (note 10)
-        e.flags = scan_injection(e.text)
+    with tracing.span("rag.assemble", budget_tokens=s.max_context_tokens) as sp:
+        trace = assemble(
+            res.hits,
+            max_tokens=s.max_context_tokens,
+            max_items=top_k,
+            max_per_document=s.max_chunks_per_document,
+            corroborating=corr.added if corr else None,
+        )
+        sp.set_attributes(
+            {"included": len(trace.included), "excluded": len(trace.excluded), "used_tokens": trace.used_tokens}
+        )
+    with tracing.span("rag.guard_scan", passages=len(trace.included)) as sp:
+        for e in trace.included:  # prompt-injection detection: mark it in the prompt, report it, count it (note 10)
+            e.flags = scan_injection(e.text)
+        sp.set_attribute("flagged", sum(1 for e in trace.included if e.flags))
     today = datetime.now(UTC).date().isoformat()
     return PreparedAnswer(
         question=question,
@@ -359,8 +368,26 @@ async def finish_answer(
     """Parse the model output, validate citations and conflicts, apply the abstention rules, count tokens, log."""
     s = get_settings()
     await cache.add_tokens(tenant.tenant_id, llm_result.input_tokens + llm_result.output_tokens)
-    trace = prep.trace
+    with tracing.span("rag.validate") as sp:
+        result = _validate(s, prep, llm_result)
+        sp.set_attributes(
+            {
+                "abstained": result.abstained,
+                "abstain_reason": result.abstain_reason or "",
+                "citations": len(result.citations),
+                "dropped_citations": len(result.dropped_citations),
+                "conflicts": len(result.conflicts),
+                "dropped_conflicts": result.dropped_conflicts,
+                "removed_links": result.removed_links,
+                "flagged_evidence": len(result.flagged_evidence),
+            }
+        )
+    await log_query(session, tenant, result, prep.mode)
+    return result
 
+
+def _validate(s: Settings, prep: PreparedAnswer, llm_result: LLMResult) -> AnswerResult:
+    trace = prep.trace
     parsed = parse_model_json(llm_result.text)
     raw_conflicts: object = []
     if parsed is None:
@@ -401,7 +428,7 @@ async def finish_answer(
     if abstain:
         citations, conflicts = [], []  # an abstention carries no citations and no conflicts
 
-    result = AnswerResult(
+    return AnswerResult(
         question=prep.question,
         answer=answer_text,
         abstained=abstain,
@@ -428,8 +455,6 @@ async def finish_answer(
         flagged_evidence=[e.n for e in trace.included if e.flags],
         removed_links=removed_links,
     )
-    await log_query(session, tenant, result, prep.mode)
-    return result
 
 
 async def abandon_answer(
@@ -496,7 +521,9 @@ async def answer_question(
     if isinstance(prep, AnswerResult):
         return prep  # gate abstention, already logged
     await check_budget(tenant)
-    llm_result = await llm.complete(SYSTEM_PROMPT, prep.user_prompt, max_tokens=get_settings().max_answer_tokens)
+    llm_result = await traced_complete(
+        llm, SYSTEM_PROMPT, prep.user_prompt, max_tokens=get_settings().max_answer_tokens
+    )
     return await finish_answer(session, tenant, prep, llm_result)
 
 

@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app import cache
+from app import cache, tracing
 from app.auth import TenantContext
 from app.models import Chunk, Classification, Document, DocumentStatus, DocumentVersion, IngestionJob, JobStatus
 from app.storage import FileStorage, object_key
@@ -116,7 +116,12 @@ async def create_from_upload(
         size_bytes=len(data),
         checksum=content_hash,
     )
-    job = IngestionJob(tenant_id=tenant.tenant_id, document_version_id=version_id, status=JobStatus.QUEUED)
+    job = IngestionJob(
+        tenant_id=tenant.tenant_id,
+        document_version_id=version_id,
+        status=JobStatus.QUEUED,
+        traceparent=tracing.traceparent(),
+    )
 
     # Bytes first, rows second. If the DB write fails the orphan file is harmless and cheap to clean up;
     # the reverse (row without bytes) would be a job that can never succeed.
@@ -172,7 +177,12 @@ async def create_new_version(
         size_bytes=len(data),
         checksum=content_hash,
     )
-    job = IngestionJob(tenant_id=tenant.tenant_id, document_version_id=version_id, status=JobStatus.QUEUED)
+    job = IngestionJob(
+        tenant_id=tenant.tenant_id,
+        document_version_id=version_id,
+        status=JobStatus.QUEUED,
+        traceparent=tracing.traceparent(),
+    )
     document.content_hash = content_hash
     document.mime_type = mime_type
     document.status = DocumentStatus.PROCESSING if document.status == DocumentStatus.INDEXED else DocumentStatus.PENDING

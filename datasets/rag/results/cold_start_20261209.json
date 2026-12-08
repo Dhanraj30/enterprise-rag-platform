@@ -1,0 +1,49 @@
+{
+ "what": "fresh API process: ms until /health answers, then the first and second POST /search (hybrid, top_k 5)",
+ "cold": "warm_models patched to a no-op (models load lazily on the first request)",
+ "warm": "app.main.warm_models at startup (embedder + cross-encoder load and one inference each)",
+ "columns": [
+  "ready_ms",
+  "first_search_ms",
+  "second_search_ms"
+ ],
+ "runs": {
+  "cold": [
+   [
+    401.2383330000375,
+    228.4727500000372,
+    12.202458000047045
+   ],
+   [
+    438.4293749999415,
+    225.7031660001303,
+    12.01637500025754
+   ],
+   [
+    442.29208399974596,
+    221.81087499984642,
+    10.98716600017724
+   ]
+  ],
+  "warm": [
+   [
+    593.7428329998511,
+    36.39724999993632,
+    11.79583300017839
+   ],
+   [
+    592.9277089999232,
+    36.609541999951034,
+    12.189874999876338
+   ],
+   [
+    595.0118330001715,
+    28.23583300005339,
+    11.094082999989041
+   ]
+  ]
+ },
+ "date": "2026-12-09",
+ "tracing": "off",
+ "found_by": "trace gap before retrieve on a new replica's first /ask"
+}

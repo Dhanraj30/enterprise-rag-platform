@@ -1,12 +1,14 @@
 """Production-hardening behaviour: request ids, readiness, rate limits, document versioning, stale-job reaper, admin."""
 
+import logging
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import select, update
 
 from app import db, worker
-from app.models import Chunk, DocumentVersion, IngestionJob, JobStatus
+from app.models import Chunk, DocumentVersion, IngestionJob, JobStatus, Tenant
 from app.ratelimit import limiters
 from tests.conftest import TenantFixture
 
@@ -36,6 +38,20 @@ async def test_every_response_carries_a_request_id_and_security_headers(client: 
     assert r.headers["x-content-type-options"] == "nosniff"
     r2 = await client.get("/health", headers={"X-Request-ID": "trace-abc-123"})
     assert r2.headers["x-request-id"] == "trace-abc-123"  # client-supplied id is echoed, so logs correlate
+
+
+async def test_access_log_names_the_tenant_of_the_verified_key(
+    client: AsyncClient, tenants: dict[str, TenantFixture], caplog: pytest.LogCaptureFixture
+) -> None:
+    # The endpoint runs in a child task of the middleware (BaseHTTPMiddleware), so a contextvar set during auth was
+    # invisible to the access log line: every line said tenant "-" until note 12. Auth now leaves it on request.state.
+    async with db.SessionLocal() as s:  # type: ignore[misc]
+        acme = await s.scalar(select(Tenant.id).where(Tenant.slug == "acme"))
+    with caplog.at_level(logging.INFO, logger="access"):
+        await client.get("/documents", headers=tenants["acme"].member)
+        await client.get("/health")
+    lines = [r for r in caplog.records if r.name == "access"]
+    assert [r.tenant for r in lines] == [str(acme), "-"]  # no key, no tenant
 
 
 async def test_ready_reports_checks(client: AsyncClient) -> None:

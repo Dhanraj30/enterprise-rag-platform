@@ -208,6 +208,10 @@ class IngestionJob(Base):
     updated_at: Mapped[datetime] = updated_at_col()
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # W3C traceparent of the request that queued the job (note 12). The worker's span links back to it, so the
+    # upload request and the indexing it caused can be found from each other although they run in different
+    # processes, seconds or minutes apart. NULL when tracing is off.
+    traceparent: Mapped[str | None] = mapped_column(String(64))
 
     document_version: Mapped[DocumentVersion] = relationship()
 
