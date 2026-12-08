@@ -20,7 +20,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app import db
 from app.auth import TenantContext
@@ -47,7 +47,7 @@ def pct(xs: list[float], p: float) -> float:
     return xs[min(len(xs) - 1, round(p * (len(xs) - 1)))]
 
 
-async def main(k: int, out: Path) -> None:
+async def main(k: int, out: Path, as_owner: bool, ef_search: int | None) -> None:
     settings = get_settings()
     await db.init_engine(settings.database_url)
     assert db.SessionLocal is not None
@@ -74,11 +74,18 @@ async def main(k: int, out: Path) -> None:
                 tenant = TenantContext(
                     tenant_id=tenants[c["tenant"]].id, role=Role(c["role"]), api_key_id=tenants[c["tenant"]].id
                 )
-                t = time.perf_counter()
-                res = await search(
-                    session, tenant, c["q"], embedder=embedder, reranker=reranker, mode=mode, top_k=k, rerank=rerank
-                )
-                lat.append((time.perf_counter() - t) * 1000)
+                # Production path: a tenant-bound session (row-level security, note 11), new per question like a
+                # request. --as-owner measures the old way (owner bypasses RLS; the planner then often picks an
+                # exact scan instead of the HNSW index, so it is NOT what users get).
+                s2 = db.SessionLocal() if as_owner else db.tenant_session(tenant.tenant_id)
+                async with s2:
+                    if ef_search:
+                        await s2.execute(text(f"SET LOCAL hnsw.ef_search = {int(ef_search)}"))
+                    t = time.perf_counter()
+                    res = await search(
+                        s2, tenant, c["q"], embedder=embedder, reranker=reranker, mode=mode, top_k=k, rerank=rerank
+                    )
+                    lat.append((time.perf_counter() - t) * 1000)
                 # compare by stem: the same source may be ingested as .md, .pdf or .docx
                 got = [Path(h.document_title).stem for h in res.hits]
                 if c.get("forbid"):
@@ -135,6 +142,8 @@ async def main(k: int, out: Path) -> None:
                 "embedding_model": settings.embedding_model,
                 "reranker_model": settings.reranker_model,
                 "chunk_size_tokens": settings.chunk_size_tokens,
+                "session": "owner" if as_owner else "tenant (RLS)",
+                "hnsw_ef_search": ef_search or 40,
                 "results": results,
                 "by_tag_hybrid_rerank": {t: round(statistics.mean(v), 3) for t, v in per_tag["hybrid+rerank"].items()},
             },
@@ -150,5 +159,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--out", type=Path, default=Path("datasets/rag/results/retrieval_dev.json"))
+    ap.add_argument("--as-owner", action="store_true", help="bypass RLS (old measurement path, not production)")
+    ap.add_argument("--ef-search", type=int, default=None, help="hnsw.ef_search for this run (pgvector default 40)")
     a = ap.parse_args()
-    asyncio.run(main(a.k, a.out))
+    asyncio.run(main(a.k, a.out, a.as_owner, a.ef_search))

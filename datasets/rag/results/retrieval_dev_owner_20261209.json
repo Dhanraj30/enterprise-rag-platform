@@ -1,0 +1,69 @@
+{
+  "k": 5,
+  "questions": 61,
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "reranker_model": "Xenova/ms-marco-MiniLM-L-6-v2",
+  "chunk_size_tokens": 400,
+  "session": "owner",
+  "hnsw_ef_search": 40,
+  "results": {
+    "dense": {
+      "recall@k": 0.931,
+      "hit@k": 0.931,
+      "mrr": 0.82,
+      "acl_leaks": 0,
+      "p50_ms": 8.6,
+      "p95_ms": 10.7,
+      "n": 58
+    },
+    "keyword": {
+      "recall@k": 0.914,
+      "hit@k": 0.914,
+      "mrr": 0.713,
+      "acl_leaks": 0,
+      "p50_ms": 2.8,
+      "p95_ms": 6.6,
+      "n": 58
+    },
+    "hybrid": {
+      "recall@k": 0.948,
+      "hit@k": 0.948,
+      "mrr": 0.822,
+      "acl_leaks": 0,
+      "p50_ms": 10.8,
+      "p95_ms": 14.2,
+      "n": 58
+    },
+    "dense+rerank": {
+      "recall@k": 0.94,
+      "hit@k": 0.948,
+      "mrr": 0.809,
+      "acl_leaks": 0,
+      "p50_ms": 149.5,
+      "p95_ms": 348.5,
+      "n": 58
+    },
+    "hybrid+rerank": {
+      "recall@k": 0.957,
+      "hit@k": 0.966,
+      "mrr": 0.828,
+      "acl_leaks": 0,
+      "p50_ms": 212.1,
+      "p95_ms": 368.0,
+      "n": 58
+    }
+  },
+  "by_tag_hybrid_rerank": {
+    "direct": 0.946,
+    "temporal": 1.0,
+    "multi-hop": 1.0,
+    "conflicting": 1.0,
+    "restricted": 1.0,
+    "isolation": 1.0,
+    "noise": 1.0,
+    "restricted-adjacent": 1.0,
+    "incident": 1.0,
+    "runbook": 1.0,
+    "long-doc": 0.5
+  }
+}

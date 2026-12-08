@@ -10,9 +10,9 @@ Python 3.12, FastAPI, PostgreSQL + **pgvector** (vectors, HNSW) + Postgres full-
 `fake` providers for tests), local disk / S3 for files, minimal UI, structured logs + OpenTelemetry, Docker Compose,
 AWS (ECS or EC2 + RDS + S3), pytest (own `*_test` database, migrations applied, tables truncated per test).
 
-Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ streaming ✅ M7 prompt injection ✅ (2026-12-05). Corpus 130 docs /
-3 tenants / 3 formats / 1,221 chunks (PDF headings from font size since 2026-12-05; re-index: scripts/reindex.py). Retrieval eval (61 q, k=5, after re-index): hybrid+exact recall 0.948 / MRR 0.808
-(default; dense 0.931, keyword 0.931); MiniLM reranker measured not worth it → RERANK_ENABLED=false. Golden set: datasets/rag/golden.jsonl (150 q, 6 types). Harness: scripts/eval_generation.py
+Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ streaming ✅ M7 prompt injection ✅ RLS ✅ (2026-12-09). Corpus 130 docs /
+3 tenants / 3 formats / 1,221 chunks (PDF headings from font size since 2026-12-05; re-index: scripts/reindex.py). Retrieval eval (61 q, k=5, production path = tenant session + RLS, 2026-12-09): hybrid+exact recall 0.948 / MRR 0.822
+(default; dense 0.931, keyword 0.914 after deterministic tie-break); MiniLM reranker measured not worth it → RERANK_ENABLED=false. Golden set: datasets/rag/golden.jsonl (150 q, 6 types). Harness: scripts/eval_generation.py
 (JUDGE_PROVIDER must differ from LLM_PROVIDER). Budget: Groq free ≈ 60 questions/day → run eval in slices (--limit/--types).
 Remaining misses: facts in noisy meeting notes, long-doc competition → M6 (recency signals, parent-child, query planner).
 Ops: request ids, JSON logs, /ready, per-key rate limits, reaper, document versioning with atomic retire, /admin/stats, non-root Docker.
@@ -39,6 +39,14 @@ while streaming, holds the last unfinished word), flagged passages cannot be a c
 policy_violation. Red team: scripts/eval_injection.py (tenant `redteam`, datasets/rag/injection, --repeat, baseline =
 pre-M7 prompt). Gemini 3×10: user-visible 6/30 → 3/30 (all 3 = fake "supersedes" = data poisoning); 0/162 clean
 passages flagged. Full golden set answered by Gemini (generation_gemini-full-merged_*.json); Groq judging pending.
+
+RLS (2026-12-09, note 11, migration a4e120400221): role ciq_tenant (NOLOGIN, no BYPASSRLS); policies tenant_id =
+ciq_current_tenant() on api_keys/documents/chunks/ingestion_jobs/query_logs, EXISTS-on-documents for document_versions,
+id for tenants. app/db.py: after_begin hook → set_config(role, app.tenant_id, plan_cache_mode=force_custom_plan, LOCAL)
+for sessions with info["tenant_id"]; auth.bind_tenant after key lookup; db.tenant_session() for out-of-request work.
+Worker/scripts/migrations run as owner (bypass). All connections: hnsw.iterative_scan=strict_order. Evals run
+through tenant sessions. ALWAYS add an RLS policy for a new tenant table (tests/test_rls.py catalog test fails otherwise).
+ORDER BY in retrievers needs a deterministic tie-breaker (chunk id).
 
 LLM (M4): `LLMProvider` adapter — Anthropic SDK (claude-haiku-5-5, effort low, cached system prompt) · OpenAI-compatible client
 for Groq (dev default, free) / Gemini / Ollama · fake for tests. Strict JSON answer; citations validated server-side; uncited

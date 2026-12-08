@@ -17,7 +17,7 @@ from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import get_session
+from app.db import bind_tenant, get_session
 from app.models import ApiKey, Role
 
 KEY_PREFIX = "ciq_"  # makes keys recognisable in logs/secret scanners
@@ -59,6 +59,8 @@ async def get_current_tenant(
         # Same message for "unknown" and "revoked": don't leak which it was.
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid API key")
 
+    # Everything after authentication runs inside the tenant: Postgres row-level security (note 11).
+    await bind_tenant(session, api_key.tenant_id)
     return TenantContext(tenant_id=api_key.tenant_id, role=api_key.role, api_key_id=api_key.id)
 
 

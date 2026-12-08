@@ -188,11 +188,16 @@ def print_report(summary: dict) -> None:
         )
 
 
-def save(summary: dict, rows: list[dict], tag: str) -> Path:
+def results_path(tag: str) -> Path:
     RESULTS.mkdir(parents=True, exist_ok=True)
-    out = RESULTS / f"generation_{tag}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}.json"
+    return RESULTS / f"generation_{tag}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}.json"
+
+
+def save(summary: dict, rows: list[dict], tag: str, out: Path | None = None, *, quiet: bool = False) -> Path:
+    out = out or results_path(tag)
     out.write_text(json.dumps({"summary": summary, "rows": rows}, indent=2, default=str) + "\n")
-    print(f"\nsaved {out}")
+    if not quiet:
+        print(f"\nsaved {out}")
     return out
 
 
@@ -200,7 +205,8 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
     """Grade an existing results file with the judge model, without re-asking the answering model.
 
     Resumable: rows that already have a verdict are kept, so a run that hits the judge's daily quota can be finished
-    the next day with `--rejudge <the new file>`. Stops after 3 rate-limited verdicts in a row and saves progress."""
+    the next day with `--rejudge <the new file>`. Progress is written to that file every few verdicts (a run stopped
+    on 2026-12-05 lost 33 verdicts because it only saved at the end). Stops after 3 rate-limited verdicts in a row."""
     s = get_settings()
     if not s.judge_provider:
         raise SystemExit("set JUDGE_PROVIDER (and JUDGE_MODEL) to re-judge")
@@ -209,6 +215,24 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
     rows, old = data["rows"], data["summary"]
     cases = {json.loads(line)["id"]: json.loads(line) for line in GOLDEN.read_text().splitlines() if line.strip()}
     limited_in_a_row, graded = 0, 0
+    out = results_path(tag)
+    judge_desc = f"{judge_llm.name}:{judge_llm.model}"
+
+    def checkpoint(final: bool) -> None:
+        summary = summarize(
+            rows,
+            tag=tag,
+            llm_name=old["answer_provider"],
+            llm_model=old["answer_model"],
+            judge_desc=judge_desc,
+            k=old["k"],
+        )
+        summary["rejudged_from"] = str(path)
+        if final:
+            print_report(summary)
+        save(summary, rows, tag, out, quiet=not final)
+
+    print(f"progress is saved to {out}")
     for i, r in enumerate(rows, 1):
         if "error" in r or r.get("correctness") is not None:
             continue  # unanswered, or already graded (resume)
@@ -228,17 +252,9 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
         print(
             f"  [{i}/{len(rows)}] {r['id']} {r['type']:12} corr={r.get('correctness')} faith={r.get('faithfulness')}  {verdict.get('reason', '')[:90]}"
         )
-    summary = summarize(
-        rows,
-        tag=tag,
-        llm_name=old["answer_provider"],
-        llm_model=old["answer_model"],
-        judge_desc=f"{judge_llm.name}:{judge_llm.model}",
-        k=old["k"],
-    )
-    summary["rejudged_from"] = str(path)
-    print_report(summary)
-    save(summary, rows, tag)
+        if graded % 5 == 0:
+            checkpoint(final=False)
+    checkpoint(final=True)
 
 
 def merge(base: Path, retries: list[Path], tag: str) -> None:
@@ -323,7 +339,9 @@ async def main(
             )
             t0 = time.perf_counter()
             try:
-                r = await answer_question(session, tenant, c["question"], llm=llm, top_k=k)
+                # the production path: a tenant-bound session, i.e. row-level security on (note 11)
+                async with db.tenant_session(tenant.tenant_id) as tsession:
+                    r = await answer_question(tsession, tenant, c["question"], llm=llm, top_k=k)
             except LLMError as e:
                 print(f"  [{i}/{len(cases)}] {c['id']} LLM error: {e}")
                 rows.append({"id": c["id"], "type": c["type"], "error": str(e)})

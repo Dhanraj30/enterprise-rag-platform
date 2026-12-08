@@ -45,7 +45,7 @@ async def exact_search(session: AsyncSession, tenant: TenantContext, identifiers
         searchable_chunks(tenant)
         .add_columns(func.length(Chunk.text).label("len"))
         .where(or_(*conds))
-        .order_by(func.length(Chunk.text))
+        .order_by(func.length(Chunk.text), Chunk.id)  # id: deterministic ties (note 11)
         .limit(k)
     )
     rows = (await session.execute(stmt)).all()
@@ -54,7 +54,7 @@ async def exact_search(session: AsyncSession, tenant: TenantContext, identifiers
         text_l = r.text.lower()
         matched = sum(1 for ident in identifiers if ident.lower() in text_l)
         out.append(row_to_candidate(r, score=float(matched), retriever="exact", rank=i))
-    out.sort(key=lambda c: (-c.score, len(c.text)))
+    out.sort(key=lambda c: (-c.score, len(c.text), str(c.chunk_id)))
     for i, c in enumerate(out, 1):
         c.retriever_ranks["exact"] = i
     return out

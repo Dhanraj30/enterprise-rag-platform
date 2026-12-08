@@ -1,0 +1,49 @@
+{
+  "questions": 61,
+  "rounds": 3,
+  "modes": {
+    "dense": {
+      "owner": {
+        "p50_ms": 2.2,
+        "p95_ms": 2.69,
+        "mean_ms": 2.2
+      },
+      "rls": {
+        "p50_ms": 1.83,
+        "p95_ms": 2.49,
+        "mean_ms": 1.93
+      },
+      "different_results": 0
+    },
+    "keyword": {
+      "owner": {
+        "p50_ms": 3.58,
+        "p95_ms": 7.99,
+        "mean_ms": 3.92
+      },
+      "rls": {
+        "p50_ms": 3.23,
+        "p95_ms": 6.2,
+        "mean_ms": 3.63
+      },
+      "different_results": 0
+    },
+    "hybrid": {
+      "owner": {
+        "p50_ms": 7.4,
+        "p95_ms": 12.24,
+        "mean_ms": 7.74
+      },
+      "rls": {
+        "p50_ms": 6.16,
+        "p95_ms": 10.27,
+        "mean_ms": 6.52
+      },
+      "different_results": 0
+    }
+  },
+  "keyword_plan": {
+    "owner": "Limit (actual rows=20 loops=1)\n  ->  Sort (actual rows=20 loops=1)\n        Sort Key: (ts_rank_cd(chunks.tsv, '''annual'' | ''day'' | ''employe'' | ''get'' | ''leav'' | ''mani'' | ''per'' | ''year'''::tsquery)) DESC, chunks.id\n        Sort Method: top-N heapsort  Memory: 57kB\n        ->  Hash Join (actual rows=285 loops=1)\n              Hash Cond: (document_versions.document_id = documents.id)\n              ->  Hash Join (actual rows=294 loops=1)\n                    Hash Cond: (chunks.document_version_id = document_versions.id)\n                    ->  Seq Scan on chunks (actual rows=294 loops=1)\n                          Filter: ((tsv @@ '''annual'' | ''day'' | ''employe'' | ''get'' | ''leav'' | ''mani'' | ''per'' | ''year'''::tsquery) AND (tenant_id = '27d3b093-f536-46d8-98e2-35eece60f3c2'::uuid))\n                          Rows Removed by Filter: 951\n                    ->  Hash (actual rows=150 loops=1)\n                          Buckets: 1024  Batches: 1  Memory Usage: 19kB\n                          ->  Seq Scan on document_versions (actual rows=150 loops=1)\n                                Filter: ((indexed_at IS NOT NULL) AND (valid_to IS NULL))\n              ->  Hash (actual rows=100 loops=1)\n                    Buckets: 1024  Batches: 1  Memory Usage: 15kB\n                    ->  Seq Scan on documents (actual rows=100 loops=1)\n                          Filter: (((classification)::text <> 'restricted'::text) AND (tenant_id = '27d3b093-f536-46d8-98e2-35eece60f3c2'::uuid))\n                          Rows Removed by Filter: 50\nPlanning Time: 0.148 ms\nExecution Time: 1.802 ms",
+    "rls": "Limit (actual rows=20 loops=1)\n  ->  Sort (actual rows=20 loops=1)\n        Sort Key: (ts_rank_cd(chunks.tsv, '''annual'' | ''day'' | ''employe'' | ''get'' | ''leav'' | ''mani'' | ''per'' | ''year'''::tsquery)) DESC, chunks.id\n        Sort Method: top-N heapsort  Memory: 57kB\n        ->  Result (actual rows=285 loops=1)\n              One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '27d3b093-f536-46d8-98e2-35eece60f3c2'::uuid)\n              ->  Hash Join (actual rows=285 loops=1)\n                    Hash Cond: (document_versions.document_id = documents.id)\n                    ->  Nested Loop (actual rows=294 loops=1)\n                          ->  Seq Scan on chunks (actual rows=294 loops=1)\n                                Filter: ((tenant_id = '27d3b093-f536-46d8-98e2-35eece60f3c2'::uuid) AND (tsv @@ '''annual'' | ''day'' | ''employe'' | ''get'' | ''leav'' | ''mani'' | ''per'' | ''year'''::tsquery))\n                                Rows Removed by Filter: 951\n                          ->  Memoize (actual rows=1 loops=294)\n                                Cache Key: chunks.document_version_id\n                                Cache Mode: logical\n                                Hits: 217  Misses: 77  Evictions: 0  Overflows: 0  Memory Usage: 12kB\n                                ->  Index Scan using document_versions_pkey on document_versions (actual rows=1 loops=77)\n                                      Index Cond: (id = chunks.document_version_id)\n                                      Filter: ((indexed_at IS NOT NULL) AND (valid_to IS NULL) AND (ANY (document_id = (hashed SubPlan 2).col1)))\n                                      SubPlan 2\n                                        ->  Seq Scan on documents d (actual rows=105 loops=1)\n                                              Filter: (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)\n                                              Rows Removed by Filter: 45\n                    ->  Hash (actual rows=100 loops=1)\n                          Buckets: 1024  Batches: 1  Memory Usage: 15kB\n                          ->  Seq Scan on documents (actual rows=100 loops=1)\n                                Filter: (((classification)::text <> 'restricted'::text) AND (tenant_id = '27d3b093-f536-46d8-98e2-35eece60f3c2'::uuid))\n                                Rows Removed by Filter: 50\nPlanning Time: 0.187 ms\nExecution Time: 1.927 ms"
+  }
+}

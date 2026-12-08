@@ -42,7 +42,7 @@ uv run ruff check . && uv run ruff format .
 | 4 | Generation: provider adapter (Groq / Gemini / Ollama / Claude), context budget + trace, server-validated citations, abstention | ✅ |
 | 5 | Evaluation: golden set, recall@k, faithfulness, latency, cost | 🟡 all 150 answered (Gemini); judging in progress |
 | 6 | Answer quality: conflicting sources ✅, recency signals, query planner for multi-hop | 🟡 |
-| 7 | Guardrails & ops: Redis cache + shared rate limits + token budgets ✅, streaming ✅, prompt-injection defences + red-team eval ✅; row-level security, tracing | 🟡 |
+| 7 | Guardrails & ops: Redis cache + shared rate limits + token budgets ✅, streaming ✅, prompt-injection defences + red-team eval ✅, row-level security ✅; tracing | 🟡 |
 | 8 | Deploy on AWS, public demo | ⏳ |
 
 ## Try it
@@ -97,14 +97,18 @@ confidential memo (cross-tenant leak test). `scripts/build_corpus_formats.py` re
 
 ## Retrieval numbers (dev set, 61 questions, 130-doc corpus, k=5, local CPU)
 
-Current (2026-12-05, after layout-aware PDF parsing; earlier numbers in parentheses):
+Current (2026-12-09: measured through the production path, i.e. tenant sessions with row-level security and HNSW
+iterative scans; deterministic tie-breaking in keyword search). Numbers from 2026-12-05 in parentheses:
 
 | config | recall@5 | MRR | ACL leaks | p50 ms | p95 ms |
 |---|---|---|---|---|---|
-| dense (bge-small-en-v1.5, HNSW) | 0.931 (0.905) | 0.820 (0.764) | 0 | 7.2 | 8.4 |
-| keyword (Postgres FTS, OR terms) + exact identifiers | 0.931 (0.871) | 0.706 (0.620) | 0 | 5.4 | 9.1 |
-| **hybrid (RRF of dense + keyword + exact) — default** | **0.948** (0.957) | **0.808** (0.833) | 0 | 13.6 | 18.4 |
-| hybrid + MiniLM cross-encoder rerank | 0.957 (0.905) | 0.826 (0.736) | 0 | 186.3 | 363.0 |
+| dense (bge-small-en-v1.5, HNSW) | 0.931 (0.931) | 0.820 (0.820) | 0 | 7.8 | 11.4 |
+| keyword (Postgres FTS, OR terms) + exact identifiers | 0.914 (0.931) | 0.713 (0.706) | 0 | 3.5 | 8.4 |
+| **hybrid (RRF of dense + keyword + exact) — default** | **0.948** (0.948) | **0.822** (0.808) | 0 | 9.8 | 13.9 |
+| hybrid + MiniLM cross-encoder rerank | 0.957 (0.957) | 0.828 (0.826) | 0 | 217.7 | 450.8 |
+
+Keyword recall went *down* when ties got a deterministic order: OR-queries give many chunks the same score, and part
+of the old number depended on which tied chunk the query plan happened to return first.
 
 Honest notes: on the earlier 53-doc corpus every config scored 1.000 (saturated). On the realistic corpus hybrid wins.
 The small reranker *lowers* recall and MRR while costing ~500 ms, so it is **off by default** (`RERANK_ENABLED`) until a
@@ -200,6 +204,29 @@ What this does not solve: a fake "supersedes" notice is data poisoning, not an i
 here can catch it. The defence is upload permissions, provenance (the conflict notice names both documents and their
 dates), and review. The red team also found that the Milestone 6 rule "report disagreements faithfully" relayed a
 phishing request as one side of a conflict; the contact allow-list and the conflict rule above close that.
+
+## Row-level security (Milestone 7)
+
+Every query filters by `tenant_id`; Postgres row-level security is the second wall, so a query that forgets the
+filter still sees only the caller's rows. Requests run as `ciq_tenant`, a role without BYPASSRLS (RLS never applies
+to the table owner the app connects as). Each transaction enters the tenant with transaction-local
+`set_config('role' / 'app.tenant_id', …, true)`, so a pooled connection never carries a tenant into the next request.
+No tenant set → no rows. Tests query without tenant filters, write into another tenant, reuse a pooled connection,
+and check that every `tenant_id` table has a policy (`tests/test_rls.py`).
+
+Measured cost (`scripts/bench_rls.py`, 61 questions × 3 rounds, identical results required):
+
+| | owner p50 / p95 | RLS p50 / p95 | different results |
+|---|---|---|---|
+| dense | 2.20 / 2.69 ms | 1.83 / 2.49 ms | 0 / 183 |
+| keyword | 3.58 / 7.99 ms | 3.23 / 6.20 ms | 0 / 183 |
+| hybrid | 7.40 / 12.24 ms | 6.16 / 10.27 ms | 0 / 183 |
+
+Getting there found three bugs, all in retrieval itself: (1) keyword ties had no ORDER BY tie-breaker, so the top-k
+depended on the query plan; (2) under RLS, cached generic prepared-statement plans ran keyword search 2.8× slower,
+so tenant transactions now force custom plans; (3) the HNSW index returned ~40 nearest chunks of *all* tenants before
+filtering, leaving as few as 21 of 40 requested candidates, so `hnsw.iterative_scan = strict_order` is now set on
+every connection.
 
 ## Production features
 

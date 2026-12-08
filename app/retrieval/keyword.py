@@ -14,7 +14,7 @@ Query construction matters more than it looks:
 
 import re
 
-from sqlalchemy import func
+from sqlalchemy import Select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import TenantContext
@@ -32,12 +32,26 @@ def or_query(query: str) -> str | None:
     return " | ".join(sorted(words)) or None
 
 
-async def keyword_search(session: AsyncSession, tenant: TenantContext, query: str, k: int) -> list[Candidate]:
+def keyword_query(tenant: TenantContext, query: str, k: int) -> Select | None:
     q = or_query(query)
     if q is None:
-        return []
+        return None
     tsq = func.to_tsquery("english", q)
     rank = func.ts_rank_cd(Chunk.tsv, tsq).label("rank")
-    stmt = searchable_chunks(tenant).add_columns(rank).where(Chunk.tsv.op("@@")(tsq)).order_by(rank.desc()).limit(k)
+    # Chunk.id breaks ties: OR queries give many chunks the same ts_rank_cd, and without a tie-breaker Postgres returns
+    # them in plan order, so the top-k changed when the plan changed (found by the RLS benchmark, note 11).
+    return (
+        searchable_chunks(tenant)
+        .add_columns(rank)
+        .where(Chunk.tsv.op("@@")(tsq))
+        .order_by(rank.desc(), Chunk.id)
+        .limit(k)
+    )
+
+
+async def keyword_search(session: AsyncSession, tenant: TenantContext, query: str, k: int) -> list[Candidate]:
+    stmt = keyword_query(tenant, query, k)
+    if stmt is None:
+        return []
     rows = (await session.execute(stmt)).all()
     return [row_to_candidate(r, score=float(r.rank), retriever="keyword", rank=i) for i, r in enumerate(rows, 1)]

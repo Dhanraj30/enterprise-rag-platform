@@ -317,7 +317,7 @@ async def ask_stream(tenant: AskLimitedTenant, session: DbSession, body: AskRequ
             assert db.SessionLocal is not None
             # The answer is complete: validate, count, log and cache it even if the client leaves right now.
             with anyio.CancelScope(shield=True):
-                async with db.SessionLocal() as s2:
+                async with db.tenant_session(tenant.tenant_id) as s2:
                     r = await finish_answer(s2, tenant, prep, result)
                 ended = True
                 response = to_response(r)
@@ -338,7 +338,7 @@ async def ask_stream(tenant: AskLimitedTenant, session: DbSession, body: AskRequ
             with anyio.CancelScope(shield=True):
                 await upstream.aclose()  # closes the HTTP stream → the provider stops generating (and billing)
                 if not ended:
-                    async with db.SessionLocal() as s3:  # type: ignore[union-attr]
+                    async with db.tenant_session(tenant.tenant_id) as s3:
                         await abandon_answer(
                             s3,
                             tenant,

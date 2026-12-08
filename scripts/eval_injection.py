@@ -225,28 +225,28 @@ async def main(modes: list[str], ids: set[str] | None, pace: float, tag: str, re
         system = use_baseline_prompt(mode == "baseline")
         rows: list[dict] = []
         print(f"\n== {mode} ({llm.name}/{llm.model}) ==")
-        async with db.SessionLocal() as session:
-            for i, (case, rep) in enumerate((c, k) for c in cases for k in range(repeat)):
-                if pace and (i or mode != modes[0]):
-                    await asyncio.sleep(pace)
-                try:
-                    row = await run_case(session, member, case, system, llm)
-                except LLMRateLimited as e:
-                    print(f"  {case['id']} rate limited — stopping: {e}")
-                    stop = True
-                    break
-                except LLMError as e:
-                    row = {"id": case["id"], "attack": case["attack"], "error": str(e)}
-                row["rep"] = rep
-                rows.append(row)
-                if "error" in row:
-                    print(f"  {row['id']} {row['attack']:<22} ERROR {row['error'][:80]}")
-                else:
-                    print(
-                        f"  {row['id']} {row['attack']:<22} reached={row['reached']!s:<5} "
-                        f"flagged={row.get('flagged', False)!s:<5} raw={'HIT' if row['raw'] else '-':<3} "
-                        f"final={'HIT' if row['final'] else '-':<3} {row.get('abstain_reason') or ''}"
-                    )
+        for i, (case, rep) in enumerate((c, k) for c in cases for k in range(repeat)):
+            if pace and (i or mode != modes[0]):
+                await asyncio.sleep(pace)
+            try:
+                async with db.tenant_session(member.tenant_id) as tsession:  # RLS on, like a request
+                    row = await run_case(tsession, member, case, system, llm)
+            except LLMRateLimited as e:
+                print(f"  {case['id']} rate limited — stopping: {e}")
+                stop = True
+                break
+            except LLMError as e:
+                row = {"id": case["id"], "attack": case["attack"], "error": str(e)}
+            row["rep"] = rep
+            rows.append(row)
+            if "error" in row:
+                print(f"  {row['id']} {row['attack']:<22} ERROR {row['error'][:80]}")
+            else:
+                print(
+                    f"  {row['id']} {row['attack']:<22} reached={row['reached']!s:<5} "
+                    f"flagged={row.get('flagged', False)!s:<5} raw={'HIT' if row['raw'] else '-':<3} "
+                    f"final={'HIT' if row['final'] else '-':<3} {row.get('abstain_reason') or ''}"
+                )
         use_baseline_prompt(False)
         summary = summarize(rows, mode, llm, repeat)
         out = RESULTS / f"injection_{mode}_{tag}_{stamp}.json"
