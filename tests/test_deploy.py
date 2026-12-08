@@ -1,6 +1,6 @@
 """Deployment behaviour (single-container demo on an ephemeral disk, platform-style URLs): the database URL is
 normalised, the worker loop survives a failing round and can run inside the API process, and the corpus loader
-restores files a restart wiped before they were indexed."""
+restores files a restart wiped before they were indexed. Start-up runs every step in one process, in order."""
 
 import asyncio
 
@@ -12,6 +12,7 @@ from app import db, worker
 from app.config import Settings
 from app.deps import get_storage
 from app.models import Document, DocumentStatus, DocumentVersion, IngestionJob, JobStatus
+from scripts import boot, ingest_corpus, seed
 from scripts.ingest_corpus import restore_if_lost
 from tests.conftest import TenantFixture
 
@@ -83,3 +84,26 @@ async def test_corpus_loader_restores_a_file_lost_before_indexing(
     async with db.SessionLocal() as s:  # type: ignore[misc]
         assert (await s.get(Document, version.document_id)).status == DocumentStatus.INDEXED
         assert await restore_if_lost(s, storage, version.document_id, DOC) == 0  # indexed: nothing to restore
+
+
+@pytest.mark.parametrize(("role", "serves"), [("init", False), ("all-in-one", True)])
+def test_boot_runs_migrations_seed_and_upload_in_order_then_serves(monkeypatch, role: str, serves: bool) -> None:
+    calls: list[str] = []
+
+    async def fake_seed() -> None:
+        calls.append("seed")
+
+    async def fake_upload(wait: bool) -> None:
+        calls.append(f"upload wait={wait}")
+
+    monkeypatch.setattr(boot.command, "upgrade", lambda cfg, rev: calls.append(f"migrate {rev}"))
+    monkeypatch.setattr(seed, "main", fake_seed)
+    monkeypatch.setattr(ingest_corpus, "main", fake_upload)
+    monkeypatch.setattr(boot, "serve", lambda: calls.append("serve"))
+
+    boot.main([role])
+
+    # upload must not wait for indexing: the worker (or the embedded worker) does that after the API is up
+    assert calls == ["migrate head", "seed", "upload wait=False"] + (["serve"] if serves else [])
+    with pytest.raises(SystemExit):
+        boot.main(["api"])

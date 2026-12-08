@@ -6,12 +6,12 @@
 #   worker      the ingestion worker
 #   all-in-one  init, then api; with EMBEDDED_WORKER=true the API process also indexes (Render free: no workers)
 #   anything else is run as a command, e.g. `docker compose run --rm api python -m scripts.eval_retrieval`
+# init and all-in-one run in ONE Python process (scripts/boot.py): separate processes re-import the app each time,
+# which cost 40-75 s apiece at 0.1 CPU.
 set -e
 case "${1:-api}" in
   init)
-    alembic upgrade head
-    python -m scripts.seed
-    python -m scripts.ingest_corpus --no-wait
+    exec python -m scripts.boot init
     ;;
   api)
     exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}"
@@ -20,8 +20,7 @@ case "${1:-api}" in
     exec python -m app.worker
     ;;
   all-in-one)
-    "$0" init
-    exec "$0" api
+    exec python -m scripts.boot all-in-one
     ;;
   *)
     exec "$@"

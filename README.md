@@ -6,10 +6,12 @@ answers grounded in retrieved evidence with citations, or an honest "not enough 
 > Built milestone by milestone. Every number below was measured; raw results are versioned in
 > [`datasets/rag/results/`](datasets/rag/results).
 
-![Architecture tour: upload → chunk → embed → hybrid search → grounded answer → streaming](docs/architecture-tour.gif)
+![Architecture tour: upload → chunk → embed → hybrid search → grounded answer → streaming → prompt-injection defences](docs/architecture-tour.gif)
 
-*A 10-stage animated tour of the pipeline (stills in [`docs/stages/`](docs/stages); interactive version: download
-[`docs/animation.html`](docs/animation.html) and open it in a browser, keys 1–9 and 0 jump between stages).*
+*An 11-stage animated tour of the pipeline, ending with the prompt-injection defences, with time to read every caption
+(~7 minutes; stills in [`docs/stages/`](docs/stages)). Interactive version: download
+[`docs/animation.html`](docs/animation.html) and open it in a browser; keys 1–9, 0 and - jump between stages, and B shows
+each stage's breaking point.*
 
 **At a glance** (150-question golden set, 130-document corpus, 3 tenants):
 
@@ -140,7 +142,7 @@ Free-plan constraints and how the blueprint handles them:
 | 512 MB RAM | `EMBED_BATCH_SIZE=4` and `CORROBORATION_ENABLED=false` (see the numbers below) |
 | 0.1 CPU | `MODEL_THREADS=1`; expect slow indexing and multi-second searches |
 | ephemeral disk: uploads vanish on restart | on start, `init` finds documents whose file is missing, restores it from the corpus copy in the image and requeues the job |
-| spins down after 15 min idle | the next request waits for a cold start |
+| spins down after 15 min idle | the next request waits for a cold start (85 s in the simulation, below) |
 | Postgres free expires after 30 days, Key Value free is 25 MB | fine for a demo; a cache can be lost at any time by design |
 
 Measured in the local simulation (512 MB, 0.1 CPU):
@@ -150,8 +152,9 @@ Measured in the local simulation (512 MB, 0.1 CPU):
 | embedding batch 32 (laptop default), corroboration on | **OOM-killed** (exit 137) during an `/ask` while indexing; 495 MiB just before |
 | `EMBED_BATCH_SIZE=4`, corroboration on | no OOM; peak 489 MiB with 3 `/ask` during indexing; `/ask` 8.6–74 s |
 | `EMBED_BATCH_SIZE=4`, corroboration off (**blueprint**) | no OOM; 334–353 MiB while indexing, ~425 MiB while also answering; during indexing `/ask` took 2.0–15.2 s and `/search` 0.7–2.4 s |
-| start-up | healthy after 254–270 s (most of it: seed + uploading 130 documents at 0.1 CPU) |
-| indexing at 0.1 CPU | ~19 s per document, roughly 40 minutes for the corpus |
+| blueprint, after indexing | `/search` 91–386 ms (median ~195 ms, 10 queries); `/ask` through Gemini 3.1 / 3.6 / 5.7 s (retrieval 0.2–0.4 s); 456 MiB |
+| start-up (also every wake-up from idle) | 274–288 s with four Python processes (alembic, seed, corpus check, uvicorn), each importing the app again → **85 s** in one process (`scripts/boot.py`): the steps take 4 s, loading the models 14 s, the rest is imports. First `/search` after start 3.7 s → 1.4 s |
+| indexing at 0.1 CPU | ~17 s per document (median job 15 s), about 37 minutes for the corpus |
 | restart with a fresh disk | `init`: "uploaded 0, skipped 130 duplicates, restored 108 lost files"; indexing continued from the 22 documents already indexed |
 
 Check on the first deploy (unknowns I could not test without an account):
@@ -162,7 +165,7 @@ Check on the first deploy (unknowns I could not test without an account):
    `hnsw.iterative_scan`, which needs 0.8+. On an older version set `HNSW_ITERATIVE_SCAN=""`.
 4. The RLS migration creates the role `ciq_tenant`: `SELECT rolcreaterole FROM pg_roles WHERE rolname = current_user;`
    must be true, otherwise the migration fails at start.
-5. The port opens only after `init` (~4.5 minutes at 0.1 CPU); check that the first deploy waits that long.
+5. The port opens only after `init` (85 s at 0.1 CPU in the simulation); check that the first deploy waits for it.
 
 For a demo that people actually use: a paid instance with at least 1 CPU and 2 GB (then the default batch of 32 and
 corroboration on), a separate worker service, and object storage or a persistent disk for uploads.

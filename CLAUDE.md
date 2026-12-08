@@ -75,7 +75,8 @@ correctness = must_abstain (judge's score kept as judge_correctness); the judge 
 an old file with `eval_generation.py --rescore FILE`. Abstentions are never blank (NO_EVIDENCE_ANSWER / RETRY_ANSWER in
 generation/service.py): Gemini abstains with "" and the judge graded those 0.
 
-Deploy (2026-12-09, note 13): one image, roles via deploy/start.sh (init | api | worker | all-in-one | any command).
+Deploy (2026-12-09, note 13): one image, roles via deploy/start.sh (init | api | worker | all-in-one | any command);
+init and all-in-one run in ONE Python process (scripts/boot.py: 288 → 85 s cold start at 0.1 CPU; imports dominate).
 Compose = full stack: init one-shot (migrations + seed + corpus upload, idempotent) → api + worker (depends_on
 service_completed_successfully); TRACING pinned to otlp (not from .env); host ports overridable. Models baked into the
 image (FASTEMBED_CACHE_PATH=/code/models, HF_HUB_OFFLINE=1); image 1.15 GB (no `chown -R`, uv --no-cache). Healthcheck
