@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app import cache, db, observability, tracing
+from app import cache, db, observability, tracing, worker
 from app.config import Settings, get_settings
 from app.embeddings import get_embedding_provider
 from app.rerank import get_reranker
@@ -40,7 +40,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     tracing.instrument_engine(db.engine)
     await cache.init_redis(settings.redis_url)
     await asyncio.to_thread(warm_models, settings)
+    stop, embedded = asyncio.Event(), None
+    if settings.embedded_worker:
+        embedded = asyncio.create_task(worker.run_forever(stop, settings.worker_poll_seconds), name="embedded-worker")
+        log.info("embedded worker started")
     yield
+    if embedded is not None:
+        stop.set()
+        await embedded  # finishes the job in hand: jobs are idempotent, but a clean stop avoids a lease wait
     await cache.close_redis()
     await db.dispose_engine()
     tracing.shutdown()

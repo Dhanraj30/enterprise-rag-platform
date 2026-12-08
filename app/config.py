@@ -8,6 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,16 @@ class Settings(BaseSettings):
     app_env: str = "dev"
     log_level: str = "INFO"
     database_url: str  # required: postgresql+asyncpg://user:pass@host:5432/db
+
+    @field_validator("database_url")
+    @classmethod
+    def _asyncpg_driver(cls, v: str) -> str:
+        """Hosting platforms (Render, Heroku, RDS consoles) hand out postgres:// or postgresql:// URLs; SQLAlchemy needs
+        the async driver named explicitly."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+asyncpg://" + v[len(prefix) :]
+        return v
 
     # Uploaded files (local-disk storage backend). Inside Docker this is a named volume.
     data_dir: Path = Path("./data")
@@ -38,6 +49,9 @@ class Settings(BaseSettings):
 
     # Worker
     worker_poll_seconds: float = 2.0
+    # Run the job worker inside the API process (one container: Render's free plan has no background workers).
+    # Fine for a demo; in production run `python -m app.worker` separately so indexing can't slow down answers.
+    embedded_worker: bool = False
     job_lease_seconds: int = 600  # a job 'processing' longer than this is presumed orphaned (worker died) → requeued
 
     # Redis (cache, shared rate limits, token budgets). Empty → disabled (fail open). `fake://` → in-memory (tests).
@@ -47,6 +61,15 @@ class Settings(BaseSettings):
 
     # Ops
     json_logs: bool = True
+    # ONNX intra-op threads for the embedder/reranker. None = one per core the machine reports, which oversubscribes
+    # a container limited to a fraction of a CPU (Render free: 0.1 CPU). Set 1–2 there.
+    model_threads: int | None = None
+    # Chunks per ONNX call when indexing. Peak memory grows with it: chunks are ~500 model tokens, and attention
+    # alone is batch × 12 heads × 512² floats (≈ 400 MB at 32). 32 is fastest on a laptop; lower it in small containers.
+    embed_batch_size: int = 32
+    # pgvector ≥ 0.8: keep scanning the HNSW index until enough rows pass the tenant/ACL filter (note 11). Empty to
+    # skip on a server with an older pgvector (filtered queries may then return fewer than top_k candidates).
+    hnsw_iterative_scan: str = "strict_order"
     # Tracing (M7, note 12): off | console | otlp. OTLP = OpenTelemetry's wire protocol; the endpoint is the collector's
     # base URL (Jaeger in docker-compose accepts OTLP/HTTP on :4318, UI on :16686).
     tracing: Literal["off", "console", "otlp"] = "off"

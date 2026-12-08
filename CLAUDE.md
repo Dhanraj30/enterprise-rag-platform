@@ -10,7 +10,7 @@ Python 3.12, FastAPI, PostgreSQL + **pgvector** (vectors, HNSW) + Postgres full-
 `fake` providers for tests), local disk / S3 for files, minimal UI, structured logs + OpenTelemetry, Docker Compose,
 AWS (ECS or EC2 + RDS + S3), pytest (own `*_test` database, migrations applied, tables truncated per test).
 
-Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ streaming ✅ M7 prompt injection ✅ RLS ✅ tracing ✅ (2026-12-09). Corpus 130 docs /
+Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ streaming ✅ M7 prompt injection ✅ RLS ✅ tracing ✅ deploy (Docker stack + Render blueprint) ✅ (2026-12-09). Corpus 130 docs /
 3 tenants / 3 formats / 1,221 chunks (PDF headings from font size since 2026-12-05; re-index: scripts/reindex.py). Retrieval eval (61 q, k=5, production path = tenant session + RLS, 2026-12-09): hybrid+exact recall 0.948 / MRR 0.822
 (default; dense 0.931, keyword 0.914 after deterministic tie-break); MiniLM reranker measured not worth it → RERANK_ENABLED=false. Golden set: datasets/rag/golden.jsonl (150 q, 6 types). Harness: scripts/eval_generation.py
 (JUDGE_PROVIDER must differ from LLM_PROVIDER). Budget: Groq free ≈ 60 questions/day → run eval in slices (--limit/--types).
@@ -38,7 +38,7 @@ delimiter look-alikes; 7 named regex patterns flag passages (marked in prompt, `
 while streaming, holds the last unfinished word), flagged passages cannot be a conflict side/resolver, canary →
 policy_violation. Red team: scripts/eval_injection.py (tenant `redteam`, datasets/rag/injection, --repeat, baseline =
 pre-M7 prompt). Gemini 3×10: user-visible 6/30 → 3/30 (all 3 = fake "supersedes" = data poisoning); 0/162 clean
-passages flagged. Full golden set answered by Gemini (generation_gemini-full-merged_*.json); Groq judging pending.
+passages flagged.
 
 RLS (2026-12-09, note 11, migration a4e120400221): role ciq_tenant (NOLOGIN, no BYPASSRLS); policies tenant_id =
 ciq_current_tenant() on api_keys/documents/chunks/ingestion_jobs/query_logs, EXISTS-on-documents for document_versions,
@@ -66,6 +66,25 @@ Ask before any run that costs money (Anthropic). Never claim live numbers that w
 Why pgvector (not Qdrant): one database → document + vector deletes are transactional (no stale chunks), tenant isolation
 via SQL + row-level security, hybrid search in one place, one fewer service to run and pay for. Retrieval sits behind a
 `VectorStore` interface so a dedicated vector DB can be swapped in later.
+
+Full golden set (2026-12-08, note 06): Gemini answers (generation_gemini-full-merged_*), Groq gpt-oss-120b judges →
+rescored file is the result of record: correctness 0.863 (raw judge 0.767), faithfulness 0.902, abstention 0.947,
+false-abstain 0.061, false-answer 0.029, evidence recall 0.958, citation precision 0.689, 0 leaks, 0 hallucinated
+citations, p50/p95 1,481/4,102 ms. Weakest: conflicting 0.667, multi-hop 0.720. EVAL RULE: abstained rows score
+correctness = must_abstain (judge's score kept as judge_correctness); the judge is told "System abstained"; re-score
+an old file with `eval_generation.py --rescore FILE`. Abstentions are never blank (NO_EVIDENCE_ANSWER / RETRY_ANSWER in
+generation/service.py): Gemini abstains with "" and the judge graded those 0.
+
+Deploy (2026-12-09, note 13): one image, roles via deploy/start.sh (init | api | worker | all-in-one | any command).
+Compose = full stack: init one-shot (migrations + seed + corpus upload, idempotent) → api + worker (depends_on
+service_completed_successfully); TRACING pinned to otlp (not from .env); host ports overridable. Models baked into the
+image (FASTEMBED_CACHE_PATH=/code/models, HF_HUB_OFFLINE=1); image 1.15 GB (no `chown -R`, uv --no-cache). Healthcheck
+= bash /dev/tcp (python -c took > 3 s at 0.1 CPU). render.yaml is a blueprint for the user, NOT deployed (no cloud
+resources without asking): free web = 0.1 CPU / 512 MB, no workers → EMBEDDED_WORKER=true (worker loop as an asyncio
+task in the API), EMBED_BATCH_SIZE=4 (32 → OOM-killed at 512 MB), MODEL_THREADS=1, CORROBORATION_ENABLED=false.
+DATABASE_URL postgres:// → postgresql+asyncpg:// (config validator). Ephemeral disk: ingest_corpus restores lost files
+of unindexed versions and requeues their jobs. Unverified on Render: pgvector ≥ 0.8 (else HNSW_ITERATIVE_SCAN=""),
+CREATE ROLE for the RLS migration, how long the first deploy waits for the port.
 
 ## Scope cuts — scale-up options, NOT in the MVP
 Add only when a measured need appears (big data, latency, product UI, team). Full table: spec section 4.2.

@@ -20,10 +20,10 @@ class Reranker(Protocol):
 
 
 class FastEmbedReranker:
-    def __init__(self, model_name: str) -> None:
+    def __init__(self, model_name: str, threads: int | None = None) -> None:
         from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-        self._model = TextCrossEncoder(model_name=model_name)
+        self._model = TextCrossEncoder(model_name=model_name, threads=threads)
 
     def score(self, query: str, texts: list[str]) -> list[float]:
         if not texts:
@@ -48,4 +48,4 @@ def get_reranker() -> Reranker:
     s = get_settings()
     if s.reranker_provider == "fake":
         return FakeReranker()
-    return FastEmbedReranker(model_name=s.reranker_model)
+    return FastEmbedReranker(model_name=s.reranker_model, threads=s.model_threads)

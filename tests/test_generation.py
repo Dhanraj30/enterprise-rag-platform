@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app import db, worker
 from app.config import get_settings
 from app.generation.context import assemble, render_evidence
-from app.generation.service import parse_model_json, validate_citations
+from app.generation.service import NO_EVIDENCE_ANSWER, RETRY_ANSWER, parse_model_json, validate_citations
 from app.llm import FakeLLMProvider, get_llm_provider
 from app.models import QueryLog
 from app.retrieval.base import Candidate
@@ -137,6 +137,21 @@ async def test_ask_abstains_when_model_abstains(
     assert body["abstained"] is True
     assert body["abstain_reason"] in ("model_abstained", "weak_evidence", "no_evidence")
     assert body["citations"] == []
+
+
+async def test_an_abstention_is_never_a_blank_answer(
+    client: AsyncClient, tenants: dict[str, TenantFixture], fake_llm: FakeLLMProvider
+) -> None:
+    # Gemini abstains with an empty "answer" string: the user saw nothing, and the eval judge read it as "did not
+    # abstain" (15 correct abstentions graded 0, found 2026-12-09).
+    await seed(client, tenants)
+    fake_llm.queue.append('{"answer": "", "citations": [], "abstain": true, "confidence": "low"}')
+    body = await ask(client, tenants["acme"].member, "How many days of annual leave do employees receive?")
+    assert body["abstained"] is True and body["abstain_reason"] == "model_abstained"
+    assert body["answer"] == NO_EVIDENCE_ANSWER
+    fake_llm.queue.append('{"answer": "Leave is')  # cut off mid-JSON → unparseable: say "try again", not "no evidence"
+    body = await ask(client, tenants["acme"].member, "How many days of annual leave do employees get each year?")
+    assert body["abstain_reason"] == "unparseable_model_output" and body["answer"] == RETRY_ANSWER
 
 
 async def test_invalid_citations_are_dropped_and_unsupported_answers_become_abstentions(

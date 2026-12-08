@@ -1,0 +1,65 @@
+# Render Blueprint: one web service (API + embedded worker), Postgres, Key Value (Redis-compatible).
+# Free-tier layout: Render has no free background workers, so the API process also indexes (EMBEDDED_WORKER).
+# NOT deployed by us. Tested locally under the same limits (512 MB, 0.1 CPU): see README "Deploy on Render" for the
+# numbers, the limits of the free plan, and what to check on the first deploy.
+#
+# Deploy: Render Dashboard → New → Blueprint → this repo. Render asks for the values marked `sync: false`
+# (your LLM key). The demo API keys are printed once in the first deploy's logs ("created key ...").
+
+services:
+  - type: web
+    name: contextiq
+    runtime: docker
+    plan: free # 0.1 CPU, 512 MB, spins down after 15 min idle. For a usable demo: 1c-2g (paid)
+    dockerfilePath: ./Dockerfile
+    # migrations + demo tenants/keys + corpus upload on every start (idempotent), then the API
+    dockerCommand: /code/deploy/start.sh all-in-one
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL # postgresql://… is rewritten to postgresql+asyncpg://… by the app
+        fromDatabase:
+          name: contextiq-db
+          property: connectionString
+      - key: REDIS_URL # check on first deploy: `/ready` → checks.redis.ok (fail-open if wrong: no cache)
+        fromService:
+          type: keyvalue
+          name: contextiq-cache
+          property: connectionString
+      # --- fit in 512 MB / 0.1 CPU (measured locally, README) ---
+      - key: EMBEDDED_WORKER
+        value: "true"
+      - key: EMBED_BATCH_SIZE # 32 → OOM-killed at 512 MB while answering; 4 peaked at 489 MiB
+        value: "4"
+      - key: MODEL_THREADS
+        value: "1"
+      - key: CORROBORATION_ENABLED # skips the cross-encoder: less memory and CPU, fewer conflicts detected
+        value: "false"
+      # --- if `SELECT extversion FROM pg_extension WHERE extname='vector'` shows < 0.8, set this to "" ---
+      - key: HNSW_ITERATIVE_SCAN
+        value: strict_order
+      # --- LLM: Groq free tier by default; switch to gemini / anthropic by changing these ---
+      - key: LLM_PROVIDER
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TENANT_DAILY_TOKEN_BUDGET # a public URL must not drain your LLM quota
+        value: "200000"
+      - key: TRACING # no collector on Render; point OTEL_EXPORTER_OTLP_ENDPOINT at one and set otlp
+        value: "off"
+
+  - type: keyvalue
+    name: contextiq-cache
+    plan: free # 25 MB, in memory only (a restart empties the cache: fine, it is a cache)
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # private network only
+
+databases:
+  - name: contextiq-db
+    plan: free # 1 GB, expires 30 days after creation (then upgrade or recreate)
+    postgresMajorVersion: "17"
+    databaseName: contextiq
+    user: contextiq

@@ -28,14 +28,15 @@ class EmbeddingProvider(Protocol):
 
 
 class FastEmbedProvider:
-    def __init__(self, model_name: str, dim: int) -> None:
+    def __init__(self, model_name: str, dim: int, threads: int | None = None, batch_size: int = 32) -> None:
         from fastembed import TextEmbedding  # imported lazily: heavy, and tests never need it
 
         self.dim = dim
-        self._model = TextEmbedding(model_name=model_name)
+        self.batch_size = batch_size
+        self._model = TextEmbedding(model_name=model_name, threads=threads)
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        return [v.tolist() for v in self._model.embed(texts, batch_size=32)]
+        return [v.tolist() for v in self._model.embed(texts, batch_size=self.batch_size)]
 
     def embed_query(self, text: str) -> list[float]:
         return next(iter(self._model.query_embed(text))).tolist()
@@ -65,4 +66,6 @@ def get_embedding_provider() -> EmbeddingProvider:
     s = get_settings()
     if s.embedding_provider == "fake":
         return FakeEmbeddingProvider(dim=s.embedding_dim)
-    return FastEmbedProvider(model_name=s.embedding_model, dim=s.embedding_dim)
+    return FastEmbedProvider(
+        model_name=s.embedding_model, dim=s.embedding_dim, threads=s.model_threads, batch_size=s.embed_batch_size
+    )

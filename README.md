@@ -3,31 +3,177 @@
 Multi-tenant knowledge platform: organisations upload internal documents, employees ask questions, and get
 answers grounded in retrieved evidence with citations, or an honest "not enough evidence".
 
-> Work in progress, built milestone by milestone. Architecture, eval numbers and a demo link land here as they are measured.
+> Built milestone by milestone. Every number below was measured; raw results are versioned in
+> [`datasets/rag/results/`](datasets/rag/results).
 
 ![Architecture tour: upload → chunk → embed → hybrid search → grounded answer → streaming](docs/architecture-tour.gif)
 
 *A 10-stage animated tour of the pipeline (stills in [`docs/stages/`](docs/stages); interactive version: download
 [`docs/animation.html`](docs/animation.html) and open it in a browser, keys 1–9 and 0 jump between stages).*
 
+**At a glance** (150-question golden set, 130-document corpus, 3 tenants):
+
+| retrieval recall@5 | answer correctness | faithfulness | hallucinated citations | cross-tenant / ACL leaks | p50 / p95 per answer |
+|---|---|---|---|---|---|
+| 0.948 (hybrid) | 0.863 | 0.902 | 0 | 0 | 1.5 s / 4.1 s |
+
 ## Stack
 
 Python 3.12 · FastAPI · PostgreSQL 17 + pgvector (dense) + full-text search (sparse) · Redis 7 · SQLAlchemy 2 (async) · Alembic ·
-local ONNX embeddings/reranker (fastembed) · Claude API for generation · OpenTelemetry + Jaeger · Docker Compose · GitHub Actions · pytest
+local ONNX embeddings/reranker (fastembed) · Groq / Gemini / Claude / Ollama for generation · OpenTelemetry + Jaeger ·
+Docker Compose · Render blueprint · GitHub Actions · pytest
 
-## Run locally
+## Architecture
 
-```bash
-cp .env.example .env
-docker compose up -d --build        # api on :8000, postgres on :5432
-curl localhost:8000/health          # {"status":"ok","db":"ok","pgvector":"0.8.x"}
+```mermaid
+flowchart TB
+    client["Client<br/>curl · browser /demo (SSE)"]
+
+    subgraph api["API service · FastAPI"]
+        direction LR
+        mw["request id · JSON logs<br/>trace span"] --> auth["API key → tenant + role<br/>enter tenant (Postgres RLS)"] --> limits["rate limits<br/>daily token budget"]
+        limits --> ask["/search · /ask · /ask/stream"]
+        limits --> docs["/documents<br/>upload · replace · delete"]
+    end
+
+    subgraph stores["State"]
+        direction LR
+        redis[("Redis<br/>answer cache · shared limits<br/>token budgets")]
+        pg[("PostgreSQL 17 + pgvector<br/>documents · versions · chunks<br/>HNSW + full-text indexes<br/>job queue · query logs · RLS")]
+        files[("File storage<br/>volume / disk")]
+    end
+
+    llm["LLM provider<br/>Groq · Gemini · Claude · Ollama"]
+
+    subgraph worker["Worker service"]
+        direction LR
+        claim["claim a job<br/>FOR UPDATE SKIP LOCKED"] --> ingest["parse PDF · DOCX · Markdown<br/>→ section chunks → embed (ONNX)"]
+    end
+
+    jaeger["Jaeger · OTLP traces"]
+
+    client --> mw
+    ask <-->|"cache · limits"| redis
+    ask -- "hybrid search" --> pg
+    ask -- "prompt → JSON answer" --> llm
+    docs -- "document + job row,<br/>one transaction" --> pg
+    docs -- "file" --> files
+    claim <--> pg
+    ingest -- "read file" --> files
+    ingest -- "chunks + vectors,<br/>atomic version swap" --> pg
+    api -. spans .-> jaeger
+    worker -. spans .-> jaeger
 ```
 
-## Develop
+What happens on `/ask` (the streaming endpoint runs the same steps and validates while it streams):
+
+```mermaid
+flowchart LR
+    q["question"] --> c{"cached?<br/>tenant + ACL scope<br/>+ corpus version"}
+    c -- hit --> out["answer + validated citations<br/>+ conflicts + context trace"]
+    c -- miss --> r["retrieve<br/>dense HNSW + keyword FTS<br/>+ exact identifiers → RRF"]
+    r --> g{"evidence<br/>strong enough?"}
+    g -- no --> abst["abstain<br/>(no LLM call)"]
+    g -- yes --> co["corroborate<br/>2nd pass on the best<br/>answer sentence"]
+    co --> a["assemble context<br/>token budget · dedupe<br/>dates · newer copy wins"]
+    a --> s["injection guard<br/>random boundaries<br/>flag instruction-like text"]
+    s --> m["LLM<br/>strict JSON"]
+    m --> v["validate<br/>citations exist · conflicts need 2 docs<br/>links allow-listed · canary"]
+    v --> out
+```
+
+Design decisions (each is explained, with the measurement behind it, further down):
+
+| decision | why |
+|---|---|
+| pgvector inside Postgres, not a separate vector DB | a document, its chunks and their vectors change in one transaction (no stale vectors after a delete); row-level security covers vectors too; dense and keyword search live in one place |
+| Job queue in Postgres (`FOR UPDATE SKIP LOCKED`), not Redis/Celery | the job row commits with the document, so an upload can never lose its job; retries, leases and the reaper are SQL |
+| Redis only as a fail-open accelerator | cache, shared rate limits and budgets; if Redis is down the API keeps answering (no cache, local limits) |
+| Tenant isolation twice | every query filters by `tenant_id`, and Postgres RLS is the second wall if a query forgets |
+| The model's output is checked by code | citations, conflicts, links and e-mail addresses are validated server-side; an answer with no valid citation becomes an abstention |
+| Local ONNX models baked into the image | no embedding API cost or rate limit, no network needed at startup |
+
+## Run locally (Docker, full stack)
+
+Needs Docker. An LLM key is needed only for `/ask` (Groq and Gemini have free tiers); search, uploads and the rest work
+without one (`/ask` then returns 503 with the reason).
 
 ```bash
-uv sync                             # installs Python 3.12 + deps into .venv
-docker compose up -d db
+git clone https://github.com/Dhanraj30/enterprise-rag-platform.git && cd enterprise-rag-platform
+cp .env.example .env                 # set LLM_PROVIDER and its key
+docker compose up -d --build         # db, redis, jaeger, init (one-shot), api, worker
+docker compose logs init             # demo API keys: "created key 'acme-member' (member): …"
+```
+
+Then open http://localhost:8000/demo, paste the `acme-member` key and ask *"How many days of annual leave do I get?"*.
+OpenAPI docs: http://localhost:8000/docs · traces: http://localhost:16686 (services `contextiq-api`, `contextiq-worker`).
+The keys are also kept in the shared volume: `docker compose exec api cat /code/data/seed-keys.json`.
+
+| service | what it does |
+|---|---|
+| `init` | one-shot and idempotent: migrations, demo tenants + API keys, corpus upload (130 documents). The api and worker start after it succeeds, so replicas never race on migrations |
+| `worker` | indexes the uploaded corpus (parse → chunk → embed → store) |
+| `api` | the HTTP API on :8000 |
+| `db` / `redis` / `jaeger` | Postgres 17 + pgvector, Redis 7 (cache, no persistence), Jaeger 2 (in-memory traces) |
+
+Measured on a laptop from empty volumes: image 1.15 GB (both ONNX models inside); `init` uploaded 130 documents in
+~13 s; indexing finished ~25–30 s after `up` (1,221 chunks); after indexing the api used 421 MiB and the worker
+515 MiB; `/search` 46 ms; one `/ask` through Gemini 6.8 s, grounded with citations.
+
+Host ports are overridable, so a second copy can run next to a dev database:
+`API_PORT=18000 POSTGRES_PORT=55432 REDIS_PORT=56379 JAEGER_UI_PORT=26686 OTLP_PORT=24318 docker compose -p contextiq-demo up -d --build`.
+`docker compose down -v` removes everything, including the database and uploaded files.
+
+## Deploy on Render (blueprint)
+
+[`render.yaml`](render.yaml) describes a free-tier deployment: one web service (the API, with the worker running
+inside it), a Postgres database and a Key Value (Redis-compatible) instance. Render Dashboard → New → Blueprint →
+this repo, then enter an LLM key. **I have not deployed it**; it is tested locally under the free plan's limits
+(`docker run --memory=512m --cpus=0.1`, role `all-in-one`, a `postgresql://` URL the way Render provides it).
+
+Free-plan constraints and how the blueprint handles them:
+
+| constraint | handling |
+|---|---|
+| no free background workers | `EMBEDDED_WORKER=true`: the API process runs the indexing loop as a background task |
+| no pre-deploy command on free | `deploy/start.sh all-in-one` runs migrations, seed and corpus upload on every start (idempotent), then the API |
+| 512 MB RAM | `EMBED_BATCH_SIZE=4` and `CORROBORATION_ENABLED=false` (see the numbers below) |
+| 0.1 CPU | `MODEL_THREADS=1`; expect slow indexing and multi-second searches |
+| ephemeral disk: uploads vanish on restart | on start, `init` finds documents whose file is missing, restores it from the corpus copy in the image and requeues the job |
+| spins down after 15 min idle | the next request waits for a cold start |
+| Postgres free expires after 30 days, Key Value free is 25 MB | fine for a demo; a cache can be lost at any time by design |
+
+Measured in the local simulation (512 MB, 0.1 CPU):
+
+| configuration | result |
+|---|---|
+| embedding batch 32 (laptop default), corroboration on | **OOM-killed** (exit 137) during an `/ask` while indexing; 495 MiB just before |
+| `EMBED_BATCH_SIZE=4`, corroboration on | no OOM; peak 489 MiB with 3 `/ask` during indexing; `/ask` 8.6–74 s |
+| `EMBED_BATCH_SIZE=4`, corroboration off (**blueprint**) | no OOM; 334–353 MiB while indexing, ~425 MiB while also answering; during indexing `/ask` took 2.0–15.2 s and `/search` 0.7–2.4 s |
+| start-up | healthy after 254–270 s (most of it: seed + uploading 130 documents at 0.1 CPU) |
+| indexing at 0.1 CPU | ~19 s per document, roughly 40 minutes for the corpus |
+| restart with a fresh disk | `init`: "uploaded 0, skipped 130 duplicates, restored 108 lost files"; indexing continued from the 22 documents already indexed |
+
+Check on the first deploy (unknowns I could not test without an account):
+
+1. `GET /ready`: every check ok (`redis` ok means the Key Value URL from the blueprint works).
+2. The deploy logs print the demo keys once ("created key …"). Copy them: the file copy is on the ephemeral disk.
+3. pgvector version: `SELECT extversion FROM pg_extension WHERE extname = 'vector';` The blueprint sets
+   `hnsw.iterative_scan`, which needs 0.8+. On an older version set `HNSW_ITERATIVE_SCAN=""`.
+4. The RLS migration creates the role `ciq_tenant`: `SELECT rolcreaterole FROM pg_roles WHERE rolname = current_user;`
+   must be true, otherwise the migration fails at start.
+5. The port opens only after `init` (~4.5 minutes at 0.1 CPU); check that the first deploy waits that long.
+
+For a demo that people actually use: a paid instance with at least 1 CPU and 2 GB (then the default batch of 32 and
+corroboration on), a separate worker service, and object storage or a persistent disk for uploads.
+
+## Develop (app on the host)
+
+```bash
+uv sync                                  # installs Python 3.12 + deps into .venv
+docker compose up -d db redis jaeger     # infrastructure only
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload     # TRACING=otlp to send spans to Jaeger
 uv run pytest -q
 uv run ruff check . && uv run ruff format .
 ```
@@ -40,12 +186,16 @@ uv run ruff check . && uv run ruff format .
 | 2 | Ingestion: upload → parse → chunk → embed → store, background worker (Postgres queue, retries), tenant isolation | ✅ |
 | 3 | Retrieval: dense, keyword, hybrid (RRF), reranking, measured comparison | ✅ |
 | 4 | Generation: provider adapter (Groq / Gemini / Ollama / Claude), context budget + trace, server-validated citations, abstention | ✅ |
-| 5 | Evaluation: golden set, recall@k, faithfulness, latency, cost | 🟡 all 150 answered (Gemini); judging in progress |
+| 5 | Evaluation: golden set, recall@k, faithfulness, latency, cost | ✅ all 150 answered (Gemini) and judged (Groq) |
 | 6 | Answer quality: conflicting sources ✅, recency signals, query planner for multi-hop | 🟡 |
 | 7 | Guardrails & ops: Redis cache + shared rate limits + token budgets ✅, streaming ✅, prompt-injection defences + red-team eval ✅, row-level security ✅, OpenTelemetry tracing ✅ | ✅ |
-| 8 | Deploy on AWS, public demo | ⏳ |
+| 8 | Deploy: full Docker stack ✅, Render blueprint tested under free-tier limits ✅, public demo ⏳ | 🟡 |
 
 ## Try it
+
+With the Docker stack, `init` has already seeded the tenants and loaded the corpus: set `ACME_KEY` to the
+`acme-member` key from `docker compose logs init`. With the app on the host, run the first three commands yourself
+(keys land in `data/seed-keys.json`).
 
 ```bash
 uv run python -m scripts.seed                   # demo tenants + API keys → data/seed-keys.json
@@ -161,15 +311,38 @@ Other question types are unchanged in what reaches the model (offline A/B over a
 latency from the extra output tokens. Remaining misses: two retrieval failures, two questions that name one document,
 one partial-answer abstention.
 
-### Full golden set, Gemini answering (judge-free metrics, 2026-12-05)
+### Full golden set: Gemini answers, Groq judges (2026-12-08)
 
-All 150 questions answered by Gemini `gemini-3.5-flash-lite` (3 transient 503s re-run and merged with
-`--merge`; `datasets/rag/results/generation_gemini-full-merged_20261205T162842Z.json`). LLM-judged correctness is not
-in yet (the judge is a different model family, Groq, and runs within its daily free quota).
+All 150 questions answered by Gemini `gemini-3.5-flash-lite` (3 transient 503s re-run and merged with `--merge`),
+then judged by Groq `gpt-oss-120b`, a different model family (158,519 judge tokens, free tier). Files in
+`datasets/rag/results/`: `generation_gemini-full-merged_*` (answers), `…-judged-groq_*` (raw judge),
+`…-judged-groq-rescored_*` (final).
 
-| abstention accuracy | false-abstain | false-answer | evidence recall | citation precision | hallucinated citations | ACL leaks | conflict recall | false conflicts | p50 / p95 |
-|---|---|---|---|---|---|---|---|---|---|
-| 0.952 | 0.054 | 0.029 | 0.957 | 0.689 | 0 | 0 | 0.455 (5/11) | 0 / 4 | 1,468 / 3,965 ms |
+| abstention accuracy | false-abstain | false-answer | evidence recall | citation precision | hallucinated citations | ACL leaks | correctness | faithfulness | conflict recall | false conflicts | p50 / p95 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.947 | 0.061 | 0.029 | 0.958 | 0.689 | 0 | 0 | **0.863** | **0.902** | 0.455 (5/11) | 0 / 4 | 1,481 / 4,102 ms |
+
+| type | n | abstention accuracy | evidence recall | citation precision | correctness | faithfulness |
+|---|---|---|---|---|---|---|
+| direct | 50 | 0.980 | 0.980 | 0.621 | 0.900 | 0.980 |
+| multi-hop | 25 | 0.880 | 0.900 | 0.707 | 0.720 | 0.896 |
+| temporal | 20 | 1.000 | 1.000 | 0.721 | 0.875 | 0.900 |
+| unanswerable | 20 | 1.000 | – | – | 1.000 | 0.816 |
+| conflicting | 15 | 0.800 | 0.911 | 0.847 | 0.667 | 0.700 |
+| ACL / isolation | 20 | 0.950 | 1.000 | 0.750 | 0.950 | 0.950 |
+
+**Abstentions are scored by rule, not by the judge.** The raw judge gave 0.767. Reading its lowest scores showed it
+grading *correct* abstentions 0: Gemini abstains with an empty `answer` (17 of its 41 abstentions), so the judge saw
+a blank reply to a question that has no answer in the documents. Two fixes:
+- **Product:** an abstention is never blank. The server fills in "I could not find sufficient evidence…" when the
+  model abstained, or "please try again" when its output was unusable (tested).
+- **Eval:** an abstained row scores 1 if the golden set says the question must be abstained on, else 0; the judge's
+  score is kept as `judge_correctness`, and the judge is now told whether the system abstained. Re-scoring the same
+  judged file (`--rescore`, no new LLM calls) changed 16 rows (15 up, 1 down): 0.767 → 0.863.
+
+The weak spots are multi-hop (0.720) and conflicting sources (0.667): next up is query decomposition (Milestone 6).
+(Earlier versions of this README quoted 0.952 / 1,468 / 3,965 ms: that was the run before the 3 failed questions
+were re-run.)
 
 ## Prompt-injection defences (Milestone 7)
 

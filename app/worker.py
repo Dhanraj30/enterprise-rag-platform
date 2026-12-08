@@ -167,6 +167,22 @@ async def pending_count() -> int:
         )
 
 
+async def run_forever(stop: asyncio.Event, poll_seconds: float) -> None:
+    """Drain the queue, sleep, repeat, until `stop` is set. Used by `main()` and by the API's embedded worker.
+    A failing round (database restarting) is logged and retried after the poll interval, never fatal."""
+    while not stop.is_set():
+        try:
+            n = await run_once()
+        except Exception:
+            log.exception("worker round failed; retrying in %.1fs", poll_seconds)
+            n = 0
+        if n == 0:
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=poll_seconds)
+            except TimeoutError:
+                pass
+
+
 async def main() -> None:
     settings = get_settings()
     from app.observability import configure_logging
@@ -187,13 +203,7 @@ async def main() -> None:
         loop.add_signal_handler(sig, stop.set)
 
     try:
-        while not stop.is_set():
-            n = await run_once()
-            if n == 0:
-                try:
-                    await asyncio.wait_for(stop.wait(), timeout=settings.worker_poll_seconds)
-                except TimeoutError:
-                    pass
+        await run_forever(stop, settings.worker_poll_seconds)
     finally:
         await db.dispose_engine()
         tracing.shutdown()  # flush queued spans before the process exits

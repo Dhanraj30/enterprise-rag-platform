@@ -4,6 +4,7 @@
 .env.*
 data
 datasets
+!datasets/corpus
 tests
 docs
 *.md

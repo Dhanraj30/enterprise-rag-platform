@@ -29,6 +29,13 @@ engine: AsyncEngine | None = None
 SessionLocal: async_sessionmaker[AsyncSession] | None = None
 
 
+def _server_settings() -> dict[str, str]:
+    from app.config import get_settings
+
+    scan = get_settings().hnsw_iterative_scan
+    return {"hnsw.iterative_scan": scan} if scan else {}
+
+
 async def init_engine(url: str) -> None:
     """Create the connection pool. Schema (including the pgvector extension) is owned by Alembic migrations."""
     global engine, SessionLocal
@@ -44,7 +51,7 @@ async def init_engine(url: str) -> None:
         # pgvector ≥ 0.8: keep walking the HNSW graph until LIMIT rows pass the WHERE filters. Without it an index scan
         # returns ~ef_search (40) nearest chunks of ALL tenants and the tenant filter throws most away: measured 23 of
         # 40 requested candidates (note 11). Set per connection, so every session — API, worker, eval scripts — gets it.
-        connect_args={"server_settings": {"hnsw.iterative_scan": "strict_order"}},
+        connect_args={"server_settings": _server_settings()},
     )
 
     # expire_on_commit=False: after commit, objects keep their loaded attributes instead of

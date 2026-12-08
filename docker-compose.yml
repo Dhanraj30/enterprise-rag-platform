@@ -1,9 +1,17 @@
+# The whole stack: `docker compose up -d --build`, then open http://localhost:8000/demo (README "Run locally").
+#   init    one-shot: migrations, demo tenants + API keys (printed in `docker compose logs init`), corpus upload
+#   worker  indexes the uploaded corpus (~1,200 chunks; a minute or two on a laptop CPU)
+#   api     http://localhost:8000 (OpenAPI docs at /docs, demo client at /demo)
+#   jaeger  traces, http://localhost:16686
+# Host ports are overridable (API_PORT, POSTGRES_PORT, REDIS_PORT, JAEGER_UI_PORT, OTLP_PORT) so a second copy of
+# the stack can run next to a dev database: `API_PORT=18000 … docker compose -p contextiq-demo up -d`.
+# Development without containers for the app: `docker compose up -d db redis jaeger` and run uv on the host.
+
 x-app-env: &app-env
   APP_ENV: ${APP_ENV:-dev}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-contextiq}:${POSTGRES_PASSWORD:-contextiq}@db:5432/${POSTGRES_DB:-contextiq}
   DATA_DIR: /code/data
-  FASTEMBED_CACHE_PATH: /code/data/models
   LLM_PROVIDER: ${LLM_PROVIDER:-groq}
   LLM_MODEL: ${LLM_MODEL:-}
   GROQ_API_KEY: ${GROQ_API_KEY:-}
@@ -12,9 +20,17 @@ x-app-env: &app-env
   JUDGE_PROVIDER: ${JUDGE_PROVIDER:-}
   REDIS_URL: redis://redis:6379/0
   TENANT_DAILY_TOKEN_BUDGET: ${TENANT_DAILY_TOKEN_BUDGET:-0}
-  # Tracing (note 12): spans go to the jaeger service below; UI at http://localhost:16686. TRACING=off to disable.
-  TRACING: ${TRACING:-otlp}
+  # Tracing (note 12): spans go to the jaeger service below; UI at http://localhost:16686. Not read from .env on
+  # purpose: .env's TRACING is for the app on the host (off by default) and would silently disable it here.
+  TRACING: otlp
   OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
+x-app: &app
+  build: .
+  image: contextiq:local
+  environment: *app-env
+  volumes:
+    - appdata:/code/data # uploaded files (the models are in the image)
 
 services:
   db:
@@ -24,7 +40,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-contextiq}
       POSTGRES_DB: ${POSTGRES_DB:-contextiq}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -39,7 +55,7 @@ services:
     # eviction so a busy cache can never take the box down.
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -51,37 +67,44 @@ services:
   jaeger:
     image: jaegertracing/jaeger:2.23.0
     ports:
-      - "16686:16686" # UI + query API
-      - "4318:4318" # OTLP/HTTP (also used by the app when it runs on the host: TRACING=otlp)
+      - "${JAEGER_UI_PORT:-16686}:16686" # UI + query API
+      - "${OTLP_PORT:-4318}:4318" # OTLP/HTTP (also used by the app when it runs on the host: TRACING=otlp)
+
+  # One-shot setup, idempotent (safe on every `up`): schema, demo tenants + keys, corpus upload.
+  # Migrations run here and only here, so api replicas never race each other on `alembic upgrade`.
+  init:
+    <<: *app
+    command: ["init"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   api:
-    build: .
-    environment: *app-env
+    <<: *app
+    command: ["api"]
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
     depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    volumes:
-      - ./app:/code/app # live reload in dev
-      - appdata:/code/data # uploaded files + model cache
-    # Migrations run before the server starts, so the schema always matches the code that is about to serve.
-    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
+      init:
+        condition: service_completed_successfully
+      jaeger:
+        condition: service_started
 
   worker:
-    build: .
-    environment: *app-env
+    <<: *app
+    command: ["worker"]
+    healthcheck:
+      disable: true # no HTTP server in this container
     depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    volumes:
-      - ./app:/code/app
-      - appdata:/code/data
-    command: ["python", "-m", "app.worker"]
+      init:
+        condition: service_completed_successfully
+      jaeger:
+        condition: service_started
 
 volumes:
   pgdata:

@@ -4,6 +4,7 @@
     uv run python -m scripts.eval_generation --types acl,unanswerable
     uv run python -m scripts.eval_generation --no-judge           # retrieval/abstention/citation metrics only
     uv run python -m scripts.eval_generation --tag haiku           # name this run in the results file
+    uv run python -m scripts.eval_generation --rescore FILE --tag x  # re-apply the abstention rule, no LLM calls
 
 Per question the harness calls the real pipeline (answer_question) with the configured LLM_PROVIDER and records:
 - retrieval:  recall@k of expected documents among the *included evidence* (what the model actually saw)
@@ -12,6 +13,7 @@ Per question the harness calls the real pipeline (answer_question) with the conf
 - ACL:        forbidden documents among citations or evidence → must be 0
 - correctness & faithfulness (optional, LLM judge): the judge compares the answer to gold_answer and checks each
   claim is supported by the cited excerpts. JUDGE_PROVIDER should differ from LLM_PROVIDER (self-grading bias).
+  Abstentions are scored by rule, not by the judge: correctness = must_abstain (see apply_abstention_rule).
 - cost/latency: tokens, USD (when a price is known), retrieval / LLM / total ms → p50/p95
 - conflicts (note 08): golden rows of type `conflicting` carry `expect_conflict`. Judge-free metrics:
   conflict recall (flagged when the documents really disagree) and false-conflict rate (flagged on the
@@ -85,14 +87,29 @@ def render_conflicts(conflicts: list[dict]) -> str:
     return "\n".join(out)
 
 
-async def judge(llm: LLMProvider, case: dict, answer: str, excerpts: list[str] | None) -> dict:
+def apply_abstention_rule(row: dict) -> None:
+    """Whether the system abstained is a structured fact (`abstained` in the API response), so correctness of an
+    abstention is decided here, not by an LLM reading prose: 1 if the question had to be abstained on, else 0
+    (a false abstention). The judge's own score is kept as `judge_correctness`. Since 2026-12-09: the judge had
+    graded 15 correct abstentions 0 because the answer text was blank ("did not abstain")."""
+    if not row.get("abstained") or row.get("correctness") is None:
+        return
+    row.setdefault("judge_correctness", row["correctness"])
+    row["correctness"] = 1.0 if row["must_abstain"] else 0.0
+
+
+async def judge(
+    llm: LLMProvider, case: dict, answer: str, excerpts: list[str] | None, *, abstained: bool | None = None
+) -> dict:
     if excerpts is None:
         ex = "(not recorded)"  # older result files: grade correctness only
     else:
         ex = "\n---\n".join(excerpts) if excerpts else "(none)"
     user = (
         f"Question: {case['question']}\n\nGold answer: {case['gold_answer']}\n\nSystem answer: {answer or '(empty)'}\n\n"
-        "Cited excerpts:\n" + ex
+        + (f"System abstained: {'yes' if abstained else 'no'}\n\n" if abstained is not None else "")
+        + "Cited excerpts:\n"
+        + ex
     )
     try:
         # 1,000, not 200: a reasoning judge (gpt-oss on Groq) spends output tokens thinking before the JSON verdict
@@ -244,10 +261,11 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
         graded += 1
         excerpts = r.get("cited_excerpts")
         shown = r["answer"] + ("\n" + render_conflicts(r["conflicts"]) if r.get("conflicts") else "")
-        verdict = await judge(judge_llm, cases[r["id"]], shown, excerpts)
+        verdict = await judge(judge_llm, cases[r["id"]], shown, excerpts, abstained=r["abstained"])
         if excerpts is None and not r["abstained"]:
             verdict["faithfulness"] = None  # excerpts were not saved in this run → cannot grade faithfulness fairly
         r.update(verdict)
+        apply_abstention_rule(r)
         limited_in_a_row = limited_in_a_row + 1 if "rate limited" in (verdict.get("reason") or "") else 0
         print(
             f"  [{i}/{len(rows)}] {r['id']} {r['type']:12} corr={r.get('correctness')} faith={r.get('faithfulness')}  {verdict.get('reason', '')[:90]}"
@@ -255,6 +273,31 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
         if graded % 5 == 0:
             checkpoint(final=False)
     checkpoint(final=True)
+
+
+def rescore(path: Path, tag: str) -> None:
+    """Apply the deterministic abstention rule to an already-judged file. No LLM calls: same answers, same judge
+    verdicts, only abstention correctness recomputed (raw judge score kept as `judge_correctness`)."""
+    data = json.loads(path.read_text())
+    rows, old = data["rows"], data["summary"]
+    changed = 0
+    for r in rows:
+        before = r.get("correctness")
+        apply_abstention_rule(r)
+        changed += r.get("correctness") != before
+    summary = summarize(
+        rows,
+        tag=tag,
+        llm_name=old["answer_provider"],
+        llm_model=old["answer_model"],
+        judge_desc=old.get("judge"),
+        k=old["k"],
+    )
+    summary["rescored_from"] = str(path)
+    summary["rescore_rule"] = "abstained rows: correctness = must_abstain (judge score kept as judge_correctness)"
+    print(f"{changed} rows changed")
+    print_report(summary)
+    save(summary, rows, tag)
 
 
 def merge(base: Path, retries: list[Path], tag: str) -> None:
@@ -408,7 +451,10 @@ async def main(
                 "model": r.model,
             }
             if judge_llm is not None:
-                row.update(await judge(judge_llm, c, shown, [full_text[x.n] for x in r.citations]))
+                row.update(
+                    await judge(judge_llm, c, shown, [full_text[x.n] for x in r.citations], abstained=r.abstained)
+                )
+                apply_abstention_rule(row)
             rows.append(row)
             flag = "✓" if row["abstain_correct"] and not row["acl_leak"] else "✗"
             print(
@@ -448,8 +494,11 @@ if __name__ == "__main__":
         "--rejudge", type=Path, default=None, help="grade an existing results JSON with JUDGE_PROVIDER; no answering"
     )
     ap.add_argument("--merge", type=Path, nargs="+", metavar="FILE", help="BASE RETRY...: fill BASE's failed rows")
+    ap.add_argument("--rescore", type=Path, metavar="FILE", help="re-apply the abstention rule to a judged file")
     a = ap.parse_args()
-    if a.merge:
+    if a.rescore:
+        rescore(a.rescore, a.tag)
+    elif a.merge:
         merge(a.merge[0], a.merge[1:], a.tag)
     elif a.rejudge:
         asyncio.run(rejudge(a.rejudge, a.tag, a.pace))

@@ -115,6 +115,10 @@ class AnswerResult:
     removed_links: int = 0  # images / URLs not in the evidence, removed from the answer
 
 
+NO_EVIDENCE_ANSWER = "I could not find sufficient evidence in the documents available to you to answer this question."
+RETRY_ANSWER = "I could not produce a reliable answer this time. Please try again."  # truncated / unparseable output
+
+
 def parse_model_json(text: str) -> dict | None:
     """Tolerant JSON extraction: models sometimes wrap JSON in prose or code fences."""
     text = text.strip()
@@ -283,7 +287,7 @@ async def prepare_answer(
         tracing.event("rag.gate_abstained", reason=reason, best_score=best)
         result = AnswerResult(
             question=question,
-            answer="I could not find sufficient evidence in the documents available to you to answer this question.",
+            answer=NO_EVIDENCE_ANSWER,
             abstained=True,
             abstain_reason=reason,
             confidence="low",
@@ -427,6 +431,8 @@ def _validate(s: Settings, prep: PreparedAnswer, llm_result: LLMResult) -> Answe
         answer_text = "I could not produce an answer supported by the available evidence."
     if abstain:
         citations, conflicts = [], []  # an abstention carries no citations and no conflicts
+        if not answer_text.strip():  # never show a blank answer (Gemini abstains with "answer": "": 17 of 41 times)
+            answer_text = NO_EVIDENCE_ANSWER if abstain_reason == "model_abstained" else RETRY_ANSWER
 
     return AnswerResult(
         question=prep.question,
