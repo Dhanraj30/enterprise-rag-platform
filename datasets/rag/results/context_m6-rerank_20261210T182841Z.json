@@ -1,0 +1,4061 @@
+{
+  "summary": {
+    "tag": "m6-rerank",
+    "timestamp": "2026-12-10T18:28:41+00:00",
+    "questions": 150,
+    "k": 8,
+    "pipeline": {
+      "rerank_enabled": false,
+      "multi_part_rerank": true,
+      "query_planner": "off",
+      "corroboration_enabled": true,
+      "max_context_tokens": 3000
+    },
+    "evidence_recall": 0.972,
+    "fact_recall": 0.96,
+    "questions_with_every_fact": "23/25",
+    "forbidden_in_evidence": 0,
+    "multi_part": {
+      "flagged": 47,
+      "planned": 0,
+      "planner_errors": 0,
+      "planner_tokens": 0
+    },
+    "prepare_ms": {
+      "flagged_p50": 273.3,
+      "flagged_p95": 500.5,
+      "other_p50": 81.4,
+      "other_p95": 114.5
+    },
+    "by_type": {
+      "acl": {
+        "n": 20,
+        "evidence_recall": 1.0,
+        "fact_recall": null
+      },
+      "conflicting": {
+        "n": 15,
+        "evidence_recall": 0.889,
+        "fact_recall": null
+      },
+      "direct": {
+        "n": 50,
+        "evidence_recall": 1.0,
+        "fact_recall": null
+      },
+      "multi_hop": {
+        "n": 25,
+        "evidence_recall": 0.94,
+        "fact_recall": 0.96
+      },
+      "temporal": {
+        "n": 20,
+        "evidence_recall": 1.0,
+        "fact_recall": null
+      },
+      "unanswerable": {
+        "n": 20,
+        "evidence_recall": null,
+        "fact_recall": null
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g001",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 280.3,
+      "evidence": [
+        "fleet-team-charter",
+        "oncall-handbook-v2",
+        "fleet-weekly-2026-03-23",
+        "fleet-weekly-2026-06-29",
+        "employee-handbook",
+        "performance-cycle",
+        "fleet-weekly-2026-07-06",
+        "fleet-weekly-2026-04-27"
+      ]
+    },
+    {
+      "id": "g002",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 61.8,
+      "evidence": [
+        "deployment-pipeline",
+        "deployment-pipeline",
+        "fleet-weekly-2026-03-23",
+        "branching-and-code-review",
+        "firmware-release-process",
+        "firmware-release-process",
+        "firmware-release-process",
+        "fleet-4.2"
+      ]
+    },
+    {
+      "id": "g003",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 107.3,
+      "evidence": [
+        "employee-handbook",
+        "employee-handbook",
+        "leave-policy",
+        "leave-policy-summary",
+        "employee-handbook",
+        "remote-work-policy-v1",
+        "leave-policy",
+        "remote-work-policy-v2"
+      ]
+    },
+    {
+      "id": "g004",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 83.4,
+      "evidence": [
+        "board-minutes-2026-09",
+        "board-minutes-2026-09",
+        "board-minutes-2026-09",
+        "project-kestrel-memo",
+        "vendor-contract-nimbus-nda",
+        "fleet-weekly-2026-03-30",
+        "fleet-weekly-2026-01-05",
+        "fleet-plans-and-pricing"
+      ]
+    },
+    {
+      "id": "g005",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 68.2,
+      "evidence": [
+        "leave-policy",
+        "leave-policy",
+        "leave-policy",
+        "notice-and-probation",
+        "notice-and-probation",
+        "office-and-hybrid",
+        "all-hands-2026-09",
+        "notice-and-probation"
+      ]
+    },
+    {
+      "id": "g006",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 68.3,
+      "evidence": [
+        "vpn-guide",
+        "vpn-guide",
+        "vpn-guide",
+        "onboarding-checklist",
+        "employee-handbook",
+        "kafka-msk",
+        "local-dev-setup",
+        "local-dev-setup"
+      ]
+    },
+    {
+      "id": "g007",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 80.5,
+      "evidence": [
+        "employee-handbook",
+        "travel-policy",
+        "employee-handbook",
+        "travel-policy",
+        "employee-handbook",
+        "support-slas",
+        "parental-leave",
+        "working-hours"
+      ]
+    },
+    {
+      "id": "g008",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 74.5,
+      "evidence": [
+        "fleet-4.0",
+        "fleet-4.0",
+        "fleet-4.0",
+        "INC-2026-004",
+        "fleet-weekly-2026-06-29",
+        "fleet-weekly-2026-06-08",
+        "fleet-4.2",
+        "pick1-vs-pick2"
+      ]
+    },
+    {
+      "id": "g009",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 77.2,
+      "evidence": [
+        "INC-2026-007",
+        "INC-2026-007",
+        "INC-2026-007",
+        "adr-012-kafka",
+        "fleet-weekly-2026-06-01",
+        "telemetry-consumer",
+        "kafka-msk",
+        "telemetry-consumer"
+      ]
+    },
+    {
+      "id": "g010",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 459.0,
+      "evidence": [
+        "leave-policy",
+        "leave-policy-summary",
+        "leave-policy",
+        "leave-policy",
+        "employee-handbook",
+        "parental-leave",
+        "employee-handbook",
+        "probation-and-notice"
+      ]
+    },
+    {
+      "id": "g011",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 79.3,
+      "evidence": [
+        "incident-process",
+        "security-basics",
+        "annotation-guidelines",
+        "incident-process",
+        "office-and-hybrid",
+        "stack-overview",
+        "annotation-guidelines",
+        "incident-process"
+      ]
+    },
+    {
+      "id": "g012",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 398.7,
+      "evidence": [
+        "referral-program",
+        "probation-and-notice",
+        "referral-program",
+        "employee-handbook",
+        "probation-and-notice",
+        "probation-and-notice",
+        "employee-handbook",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g013",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 83.7,
+      "evidence": [
+        "oncall-handbook-v2",
+        "oncall-handbook-v1",
+        "fleet-team-charter",
+        "working-hours",
+        "employee-handbook",
+        "performance-cycle",
+        "oncall-handbook-v1",
+        "fleet-weekly-2026-05-11"
+      ]
+    },
+    {
+      "id": "g014",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 0.3333333333333333,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 81.1,
+      "evidence": [
+        "INC-2026-001",
+        "oncall-handbook-v2",
+        "remote-work-policy-v2",
+        "oncall-handbook-v2",
+        "INC-2026-001",
+        "fleet-weekly-2026-04-27",
+        "fleet-weekly-2026-05-18",
+        "oncall-handbook-v1"
+      ]
+    },
+    {
+      "id": "g015",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 69.7,
+      "evidence": [
+        "slo-and-error-budget",
+        "slo-and-error-budget",
+        "slo-and-error-budget",
+        "postmortem-template",
+        "fleet-team-charter",
+        "roadmap-h2-fy2627",
+        "fleet-api",
+        "learning-budget"
+      ]
+    },
+    {
+      "id": "g016",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 74.6,
+      "evidence": [
+        "project-kestrel-memo",
+        "project-kestrel-memo",
+        "board-minutes-2026-09",
+        "project-kestrel-memo",
+        "board-minutes-2026-09",
+        "roadmap-h2-fy2627",
+        "vendor-contract-nimbus-nda",
+        "fleet-plans-and-pricing"
+      ]
+    },
+    {
+      "id": "g017",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 253.1,
+      "evidence": [
+        "telemetry-pipeline",
+        "fleet-weekly-2026-02-16",
+        "adr-012-kafka",
+        "INC-2026-007",
+        "INC-2026-003",
+        "INC-2026-007",
+        "INC-2026-002",
+        "telemetry-consumer"
+      ]
+    },
+    {
+      "id": "g018",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 214.7,
+      "evidence": [
+        "roadmap-h2-fy2627",
+        "fleet-weekly-2026-05-11",
+        "pick1-vs-pick2",
+        "pick1-vs-pick2",
+        "roadmap-h2-fy2627",
+        "pick2-hardware-overview",
+        "pick1-vs-pick2",
+        "roadmap-h2-fy2627"
+      ]
+    },
+    {
+      "id": "g019",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 97.6,
+      "evidence": [
+        "adr-012-kafka",
+        "adr-012-kafka",
+        "adr-012-kafka",
+        "kafka-msk",
+        "telemetry-pipeline",
+        "telemetry-consumer",
+        "telemetry-pipeline",
+        "adr-007-postgres"
+      ]
+    },
+    {
+      "id": "g020",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 107.4,
+      "evidence": [
+        "remote-work-policy-v1",
+        "remote-work-policy-v2",
+        "employee-handbook",
+        "employee-handbook",
+        "remote-work-policy-v1",
+        "employee-handbook",
+        "parental-leave",
+        "leave-policy"
+      ]
+    },
+    {
+      "id": "g021",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 105.1,
+      "evidence": [
+        "oncall-handbook-v2",
+        "oncall-handbook-v2",
+        "employee-handbook",
+        "fleet-team-charter",
+        "oncall-handbook-v2",
+        "employee-handbook",
+        "fleet-plans-and-pricing",
+        "fleet-weekly-2026-06-29"
+      ]
+    },
+    {
+      "id": "g022",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "dash_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 165.5,
+      "evidence": [
+        "oncall-handbook-v2",
+        "fleet-weekly-2026-06-29",
+        "fleet-team-charter",
+        "fleet-weekly-2026-01-12",
+        "fleet-weekly-2026-01-05",
+        "fleet-weekly-2026-05-04",
+        "fleet-weekly-2026-06-08",
+        "fleet-weekly-2026-02-09"
+      ]
+    },
+    {
+      "id": "g023",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 263.3,
+      "evidence": [
+        "support-hours",
+        "support-hours",
+        "support-hours",
+        "data-residency-and-privacy",
+        "incident-response",
+        "remote-and-travel",
+        "incident-response",
+        "data-residency-and-privacy"
+      ]
+    },
+    {
+      "id": "g024",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 88.7,
+      "evidence": [
+        "employee-handbook",
+        "employee-handbook",
+        "employee-handbook",
+        "fleet-plans-and-pricing",
+        "fleet-plans-and-pricing",
+        "customer-faq",
+        "fleet-4.1",
+        "fleet-plans-and-pricing"
+      ]
+    },
+    {
+      "id": "g025",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 69.5,
+      "evidence": [
+        "travel-policy",
+        "expense-policy-v2",
+        "employee-handbook",
+        "travel-policy",
+        "travel-policy",
+        "employee-handbook",
+        "expense-policy-v2",
+        "expense-policy-v1"
+      ]
+    },
+    {
+      "id": "g026",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 66.9,
+      "evidence": [
+        "employee-handbook",
+        "code-of-conduct",
+        "employee-handbook",
+        "working-hours",
+        "employee-handbook",
+        "code-of-conduct",
+        "code-of-conduct",
+        "fleet-team-charter"
+      ]
+    },
+    {
+      "id": "g027",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 78.6,
+      "evidence": [
+        "roadmap-h2-fy2627",
+        "fleet-weekly-2026-05-11",
+        "fleet-weekly-2026-06-29",
+        "fleet-weekly-2026-05-11",
+        "fleet-weekly-2026-03-30",
+        "fleet-weekly-2026-04-13",
+        "fleet-weekly-2026-01-12",
+        "roadmap-h2-fy2627"
+      ]
+    },
+    {
+      "id": "g028",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 93.4,
+      "evidence": [
+        "fleet-team-charter",
+        "fleet-team-charter",
+        "oncall-handbook-v2",
+        "oncall-handbook-v2",
+        "oncall-handbook-v1",
+        "fleet-team-charter",
+        "fleet-weekly-2026-06-29",
+        "pick1-vs-pick2"
+      ]
+    },
+    {
+      "id": "g029",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 85.7,
+      "evidence": [
+        "fleet-weekly-2026-02-16",
+        "telemetry-pipeline",
+        "probation-and-notice",
+        "fleet-weekly-2026-06-22",
+        "telemetry-pipeline",
+        "employee-handbook",
+        "fleet-weekly-2026-01-12",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g030",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 81.0,
+      "evidence": [
+        "fleet-weekly-2026-06-08",
+        "fleet-weekly-2026-06-22",
+        "learning-budget",
+        "fleet-weekly-2026-07-27",
+        "employee-handbook",
+        "learning-budget",
+        "leave-policy",
+        "fleet-weekly-2026-05-11"
+      ]
+    },
+    {
+      "id": "g031",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 0.5,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "dash_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 248.6,
+      "evidence": [
+        "telemetry-pipeline",
+        "ingest-service",
+        "telemetry-consumer",
+        "ingest-service",
+        "telemetry-consumer",
+        "telemetry-pipeline",
+        "adr-012-kafka",
+        "kafka-msk"
+      ]
+    },
+    {
+      "id": "g032",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 83.1,
+      "evidence": [
+        "fleet-team-charter",
+        "INC-2026-002",
+        "fleet-api",
+        "INC-2026-002",
+        "INC-2026-006",
+        "INC-2026-002",
+        "fleet-4.0",
+        "slo-and-error-budget"
+      ]
+    },
+    {
+      "id": "g033",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 67.7,
+      "evidence": [
+        "oncall-handbook-v2",
+        "oncall-handbook-v1",
+        "kafka-msk",
+        "fleet-team-charter",
+        "support-slas",
+        "pick1-vs-pick2",
+        "oncall-handbook-v2",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g034",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 396.3,
+      "evidence": [
+        "leave-policy",
+        "employee-handbook",
+        "leave-policy",
+        "leave-policy-summary",
+        "leave-policy",
+        "parental-leave",
+        "learning-budget",
+        "probation-and-notice"
+      ]
+    },
+    {
+      "id": "g035",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 249.5,
+      "evidence": [
+        "backup-and-restore",
+        "postgres-rds",
+        "backup-and-restore",
+        "postgres-rds",
+        "postgres-rds",
+        "backup-and-restore",
+        "fleet-api",
+        "billing-sync"
+      ]
+    },
+    {
+      "id": "g036",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 60.0,
+      "evidence": [
+        "fleet-weekly-2026-04-27",
+        "fleet-weekly-2026-02-09",
+        "fleet-weekly-2026-05-25",
+        "fleet-weekly-2026-04-20",
+        "fleet-weekly-2026-03-30",
+        "oncall-handbook-v2",
+        "fleet-team-charter",
+        "fleet-weekly-2026-06-29"
+      ]
+    },
+    {
+      "id": "g037",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 38.4,
+      "evidence": [
+        "data-classification",
+        "access-request-process",
+        "fleet-weekly-2026-06-29",
+        "code-of-conduct",
+        "employee-handbook",
+        "software-approval",
+        "fleet-weekly-2026-03-30",
+        "phishing-reporting"
+      ]
+    },
+    {
+      "id": "g038",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 103.0,
+      "evidence": [
+        "pick2-hardware-overview",
+        "pick2-hardware-overview",
+        "employee-handbook",
+        "fleet-4.1",
+        "employee-handbook",
+        "employee-handbook",
+        "fleet-4.1",
+        "pick1-vs-pick2"
+      ]
+    },
+    {
+      "id": "g039",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 523.2,
+      "evidence": [
+        "employee-handbook",
+        "employee-handbook",
+        "parental-leave",
+        "leave-policy",
+        "leave-policy",
+        "leave-policy",
+        "employee-handbook",
+        "leave-policy-summary"
+      ]
+    },
+    {
+      "id": "g040",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 80.2,
+      "evidence": [
+        "pick2-hardware-overview",
+        "roadmap-h2-fy2627",
+        "pick1-vs-pick2",
+        "pick2-hardware-overview",
+        "pick2-hardware-overview",
+        "pick1-vs-pick2",
+        "pick1-vs-pick2",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g041",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 110.0,
+      "evidence": [
+        "employee-handbook",
+        "parental-leave",
+        "parental-leave",
+        "employee-handbook",
+        "leave-policy",
+        "parental-leave",
+        "employee-handbook",
+        "remote-work-policy-v1"
+      ]
+    },
+    {
+      "id": "g042",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 68.3,
+      "evidence": [
+        "notice-and-probation",
+        "notice-and-probation",
+        "leave-policy",
+        "notice-and-probation",
+        "leave-policy",
+        "leave-policy",
+        "model-release-process",
+        "incident-process"
+      ]
+    },
+    {
+      "id": "g043",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 263.9,
+      "evidence": [
+        "roadmap-h2-fy2627",
+        "pick2-hardware-overview",
+        "pick1-vs-pick2",
+        "fleet-weekly-2026-05-11",
+        "pick1-vs-pick2",
+        "roadmap-h2-fy2627",
+        "roadmap-h2-fy2627",
+        "fleet-4.2"
+      ]
+    },
+    {
+      "id": "g044",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 32.8,
+      "evidence": [
+        "expense-policy-v2",
+        "expense-policy-v2",
+        "expense-policy-v1",
+        "expense-policy-v2",
+        "expense-policy-v1",
+        "expense-policy-v1",
+        "employee-handbook",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g045",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 94.2,
+      "evidence": [
+        "onboarding-checklist",
+        "employee-handbook",
+        "working-hours",
+        "remote-work-policy-v1",
+        "leave-policy",
+        "employee-handbook",
+        "expense-policy-v1",
+        "remote-work-policy-v2"
+      ]
+    },
+    {
+      "id": "g046",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 84.7,
+      "evidence": [
+        "fleet-weekly-2026-06-29",
+        "fleet-weekly-2026-03-30",
+        "fleet-weekly-2026-01-05",
+        "fleet-weekly-2026-04-27",
+        "fleet-weekly-2026-01-12",
+        "oncall-handbook-v2",
+        "fleet-team-charter",
+        "fleet-weekly-2026-02-09"
+      ]
+    },
+    {
+      "id": "g047",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 56.7,
+      "evidence": [
+        "oncall-handbook-v2",
+        "kafka-msk",
+        "support-slas",
+        "support-slas",
+        "oncall-handbook-v1",
+        "support-slas",
+        "customer-faq",
+        "INC-2026-009"
+      ]
+    },
+    {
+      "id": "g048",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 64.0,
+      "evidence": [
+        "travel-policy",
+        "employee-handbook",
+        "leave-policy",
+        "software-approval",
+        "parental-leave",
+        "employee-handbook",
+        "expense-policy-v1",
+        "code-of-conduct"
+      ]
+    },
+    {
+      "id": "g049",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 103.8,
+      "evidence": [
+        "expense-policy-v2",
+        "expense-policy-v2",
+        "expense-policy-v1",
+        "employee-handbook",
+        "employee-handbook",
+        "expense-policy-v1",
+        "employee-handbook",
+        "expense-policy-v2"
+      ]
+    },
+    {
+      "id": "g050",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 129.1,
+      "evidence": [
+        "remote-work-policy-v1",
+        "remote-work-policy-v2",
+        "remote-work-policy-v1",
+        "remote-work-policy-v1",
+        "remote-work-policy-v2",
+        "employee-handbook",
+        "performance-cycle",
+        "learning-budget"
+      ]
+    },
+    {
+      "id": "g051",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 105.7,
+      "evidence": [
+        "comp-review-fy26-cycle-notes",
+        "comp-review-fy26-cycle-notes",
+        "comp-review-fy26-cycle-notes",
+        "salary-bands-fy26",
+        "salary-bands-fy26",
+        "salary-bands-fy26",
+        "employee-handbook",
+        "performance-cycle"
+      ]
+    },
+    {
+      "id": "g052",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 72.8,
+      "evidence": [
+        "leave-policy",
+        "leave-policy",
+        "leave-policy",
+        "notice-and-probation",
+        "office-and-hybrid",
+        "security-basics",
+        "okrs-h2-fy26",
+        "notice-and-probation"
+      ]
+    },
+    {
+      "id": "g053",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 85.6,
+      "evidence": [
+        "employee-handbook",
+        "remote-work-policy-v1",
+        "remote-work-policy-v2",
+        "employee-handbook",
+        "remote-work-policy-v1",
+        "employee-handbook",
+        "remote-work-policy-v2",
+        "remote-work-policy-v2"
+      ]
+    },
+    {
+      "id": "g054",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 118.2,
+      "evidence": [
+        "backup-and-restore",
+        "backup-and-restore",
+        "remote-work-policy-v2",
+        "postgres-rds",
+        "employee-handbook",
+        "postgres-rds",
+        "remote-work-policy-v1",
+        "remote-work-policy-v2"
+      ]
+    },
+    {
+      "id": "g055",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "comparative_than"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 496.9,
+      "evidence": [
+        "pick2-hardware-overview",
+        "pick1-vs-pick2",
+        "pick2-hardware-overview",
+        "pick1-vs-pick2",
+        "pick2-hardware-overview",
+        "pick1-vs-pick2",
+        "roadmap-h2-fy2627",
+        "fleet-4.3"
+      ]
+    },
+    {
+      "id": "g056",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 110.1,
+      "evidence": [
+        "pick2-hardware-overview",
+        "pick1-vs-pick2",
+        "pick1-vs-pick2",
+        "employee-handbook",
+        "pick1-vs-pick2",
+        "roadmap-h2-fy2627",
+        "pick2-hardware-overview",
+        "fleet-plans-and-pricing"
+      ]
+    },
+    {
+      "id": "g057",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 0.3333333333333333,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 99.3,
+      "evidence": [
+        "employee-handbook",
+        "working-hours",
+        "employee-handbook",
+        "employee-handbook",
+        "fleet-team-charter",
+        "INC-2026-010",
+        "pick1-vs-pick2",
+        "INC-2026-009"
+      ]
+    },
+    {
+      "id": "g058",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 46.2,
+      "evidence": [
+        "roadmap-h2-fy2627",
+        "fleet-weekly-2026-06-29",
+        "fleet-weekly-2026-05-18",
+        "fleet-4.1",
+        "fleet-weekly-2026-04-06",
+        "pick1-vs-pick2",
+        "fleet-weekly-2026-04-20",
+        "fleet-4.3"
+      ]
+    },
+    {
+      "id": "g059",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 77.4,
+      "evidence": [
+        "data-residency",
+        "security-basics",
+        "data-residency",
+        "nimbusedge-overview",
+        "nimbusedge-overview",
+        "nimbusedge-overview",
+        "data-residency",
+        "pricing"
+      ]
+    },
+    {
+      "id": "g060",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 98.6,
+      "evidence": [
+        "employee-handbook",
+        "parental-leave",
+        "parental-leave",
+        "parental-leave",
+        "leave-policy",
+        "employee-handbook",
+        "employee-handbook",
+        "leave-policy"
+      ]
+    },
+    {
+      "id": "g061",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 83.8,
+      "evidence": [
+        "data-residency-and-privacy",
+        "access-and-security-basics",
+        "stack-overview",
+        "data-residency-and-privacy",
+        "data-residency-and-privacy",
+        "support-hours",
+        "support-hours",
+        "support-hours"
+      ]
+    },
+    {
+      "id": "g062",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 135.1,
+      "evidence": [
+        "performance-cycle",
+        "roadmap-h2-fy2627",
+        "roadmap-h2-fy2627",
+        "employee-handbook",
+        "roadmap-h2-fy2627",
+        "fleet-weekly-2026-02-09",
+        "fleet-weekly-2026-02-02",
+        "fleet-weekly-2026-05-04"
+      ]
+    },
+    {
+      "id": "g063",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 110.8,
+      "evidence": [
+        "employee-handbook",
+        "leave-policy",
+        "employee-handbook",
+        "leave-policy-summary",
+        "remote-work-policy-v2",
+        "employee-handbook",
+        "remote-work-policy-v2",
+        "remote-work-policy-v1"
+      ]
+    },
+    {
+      "id": "g064",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 70.1,
+      "evidence": [
+        "fleet-4.4",
+        "fleet-4.4",
+        "fleet-4.4",
+        "INC-2026-005",
+        "fleet-weekly-2026-03-09",
+        "INC-2026-005",
+        "customer-faq",
+        "pick1-vs-pick2"
+      ]
+    },
+    {
+      "id": "g065",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 86.7,
+      "evidence": [
+        "fleet-plans-and-pricing",
+        "fleet-plans-and-pricing",
+        "customer-faq",
+        "support-slas",
+        "fleet-plans-one-pager",
+        "customer-faq",
+        "telemetry-pipeline",
+        "telemetry-pipeline"
+      ]
+    },
+    {
+      "id": "g066",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 77.5,
+      "evidence": [
+        "customer-faq",
+        "employee-handbook",
+        "code-of-conduct",
+        "software-approval",
+        "employee-handbook",
+        "slo-and-error-budget",
+        "data-classification",
+        "incident-response-runbook"
+      ]
+    },
+    {
+      "id": "g067",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 77.7,
+      "evidence": [
+        "oncall-handbook-v2",
+        "fleet-team-charter",
+        "fleet-weekly-2026-06-29",
+        "fleet-weekly-2026-03-30",
+        "fleet-weekly-2026-01-05",
+        "fleet-weekly-2026-04-27",
+        "fleet-weekly-2026-01-12",
+        "fleet-weekly-2026-05-25"
+      ]
+    },
+    {
+      "id": "g068",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 63.3,
+      "evidence": [
+        "phishing-reporting",
+        "employee-handbook",
+        "phishing-reporting",
+        "INC-2026-008",
+        "phishing-reporting",
+        "INC-2026-008",
+        "INC-2026-008",
+        "INC-2026-001"
+      ]
+    },
+    {
+      "id": "g069",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 103.3,
+      "evidence": [
+        "fleet-team-charter",
+        "employee-handbook",
+        "customer-faq",
+        "employee-handbook",
+        "fleet-plans-and-pricing",
+        "fleet-4.1",
+        "customer-faq",
+        "fleet-4.0"
+      ]
+    },
+    {
+      "id": "g070",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 275.9,
+      "evidence": [
+        "fleet-4.4",
+        "fleet-4.1",
+        "fleet-4.1",
+        "fleet-plans-and-pricing",
+        "fleet-4.0",
+        "fleet-4.1",
+        "customer-faq",
+        "support-slas"
+      ]
+    },
+    {
+      "id": "g071",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 253.9,
+      "evidence": [
+        "fleet-plans-and-pricing",
+        "fleet-plans-and-pricing",
+        "fleet-plans-and-pricing",
+        "customer-faq",
+        "fleet-4.4",
+        "fleet-plans-one-pager",
+        "fleet-team-charter",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g072",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 297.3,
+      "evidence": [
+        "employee-handbook",
+        "employee-handbook",
+        "pick2-hardware-overview",
+        "employee-handbook",
+        "learning-budget",
+        "fleet-4.1",
+        "fleet-4.1",
+        "roadmap-h2-fy2627"
+      ]
+    },
+    {
+      "id": "g073",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 102.0,
+      "evidence": [
+        "probation-and-notice",
+        "probation-and-notice",
+        "employee-handbook",
+        "employee-handbook",
+        "probation-and-notice",
+        "employee-handbook",
+        "parental-leave",
+        "leave-policy"
+      ]
+    },
+    {
+      "id": "g074",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 58.4,
+      "evidence": [
+        "nimbusedge-overview",
+        "office-and-hybrid",
+        "data-residency",
+        "stack-overview",
+        "notice-and-probation",
+        "okrs-h2-fy26",
+        "okrs-h2-fy26",
+        "leave-policy"
+      ]
+    },
+    {
+      "id": "g075",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 86.0,
+      "evidence": [
+        "incident-response",
+        "incident-response",
+        "incident-response",
+        "stack-overview",
+        "deploy-process",
+        "deploy-process",
+        "support-hours",
+        "support-hours"
+      ]
+    },
+    {
+      "id": "g076",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 92.1,
+      "evidence": [
+        "pick1-vs-pick2",
+        "pick1-vs-pick2",
+        "pick1-vs-pick2",
+        "roadmap-h2-fy2627",
+        "fleet-plans-and-pricing",
+        "employee-handbook",
+        "pick2-hardware-overview",
+        "fleet-4.2"
+      ]
+    },
+    {
+      "id": "g077",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 0.5,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 458.5,
+      "evidence": [
+        "employee-handbook",
+        "remote-work-policy-v1",
+        "remote-work-policy-v2",
+        "remote-work-policy-v2",
+        "remote-work-policy-v1",
+        "remote-work-policy-v1",
+        "employee-handbook",
+        "working-hours"
+      ]
+    },
+    {
+      "id": "g078",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 65.5,
+      "evidence": [
+        "password-and-mfa-policy-v1",
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v1",
+        "auth-okta-integration",
+        "password-and-mfa-policy-v1",
+        "learning-budget"
+      ]
+    },
+    {
+      "id": "g079",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 114.5,
+      "evidence": [
+        "employee-handbook",
+        "employee-handbook",
+        "employee-handbook",
+        "remote-work-policy-v1",
+        "parental-leave",
+        "customer-faq",
+        "referral-program",
+        "learning-budget"
+      ]
+    },
+    {
+      "id": "g080",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 44.0,
+      "evidence": [
+        "expense-policy-v2",
+        "expense-policy-v1",
+        "expense-policy-v2",
+        "employee-handbook",
+        "employee-handbook",
+        "learning-budget",
+        "expense-policy-v1",
+        "expense-policy-v2"
+      ]
+    },
+    {
+      "id": "g081",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 83.1,
+      "evidence": [
+        "pricing",
+        "stack-overview",
+        "pricing",
+        "pricing",
+        "remote-and-travel",
+        "stack-overview",
+        "leave-policy",
+        "stack-overview"
+      ]
+    },
+    {
+      "id": "g082",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 251.7,
+      "evidence": [
+        "adr-012-kafka",
+        "roadmap-h2-fy2627",
+        "slo-and-error-budget",
+        "INC-2026-002",
+        "onboarding-checklist",
+        "software-approval",
+        "support-slas",
+        "fleet-weekly-2026-02-16"
+      ]
+    },
+    {
+      "id": "g083",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 73.2,
+      "evidence": [
+        "salary-bands-fy26",
+        "comp-review-fy26-cycle-notes",
+        "salary-bands-fy26",
+        "salary-bands-fy26",
+        "comp-review-fy26-cycle-notes",
+        "comp-review-fy26-cycle-notes",
+        "billing-sync",
+        "roadmap-h2-fy2627"
+      ]
+    },
+    {
+      "id": "g084",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 53.8,
+      "evidence": [
+        "pricing",
+        "pricing",
+        "okrs-h2-fy26",
+        "annotation-guidelines",
+        "pricing",
+        "data-residency",
+        "stack-overview",
+        "nimbusedge-overview"
+      ]
+    },
+    {
+      "id": "g085",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 206.2,
+      "evidence": [
+        "pricing",
+        "pricing",
+        "pricing",
+        "nimbusedge-overview",
+        "nimbusedge-overview",
+        "okrs-h2-fy26",
+        "inference-runbook",
+        "data-residency"
+      ]
+    },
+    {
+      "id": "g086",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 108.1,
+      "evidence": [
+        "INC-2026-003",
+        "ingest-service",
+        "ingest-service",
+        "ingest-service",
+        "INC-2026-003",
+        "telemetry-pipeline",
+        "telemetry-pipeline",
+        "adr-012-kafka"
+      ]
+    },
+    {
+      "id": "g087",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 0.6666666666666666,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 250.4,
+      "evidence": [
+        "oncall-handbook-v2",
+        "oncall-handbook-v1",
+        "oncall-handbook-v2",
+        "employee-handbook",
+        "remote-work-policy-v1",
+        "fleet-weekly-2026-06-29",
+        "employee-handbook",
+        "oncall-handbook-v1"
+      ]
+    },
+    {
+      "id": "g088",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 0.5,
+      "fact_recall": 0.5,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 239.9,
+      "evidence": [
+        "telemetry-consumer",
+        "telemetry-consumer",
+        "telemetry-pipeline",
+        "telemetry-pipeline",
+        "telemetry-consumer",
+        "fleet-weekly-2026-02-16",
+        "adr-012-kafka",
+        "adr-012-kafka"
+      ]
+    },
+    {
+      "id": "g089",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 69.5,
+      "evidence": [
+        "pricing",
+        "pricing",
+        "pricing",
+        "data-residency-and-privacy",
+        "support-hours",
+        "stack-overview",
+        "data-residency-and-privacy",
+        "stack-overview"
+      ]
+    },
+    {
+      "id": "g090",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 40.4,
+      "evidence": [
+        "fleet-weekly-2026-03-30",
+        "fleet-weekly-2026-01-12",
+        "fleet-weekly-2026-01-05",
+        "fleet-weekly-2026-03-02",
+        "fleet-weekly-2026-06-08",
+        "fleet-weekly-2026-02-23",
+        "fleet-weekly-2026-06-22",
+        "fleet-weekly-2026-03-16"
+      ]
+    },
+    {
+      "id": "g091",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 500.5,
+      "evidence": [
+        "learning-budget",
+        "employee-handbook",
+        "learning-budget",
+        "employee-handbook",
+        "learning-budget",
+        "expense-policy-v2",
+        "employee-handbook",
+        "expense-policy-v2"
+      ]
+    },
+    {
+      "id": "g092",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 110.3,
+      "evidence": [
+        "pick2-hardware-overview",
+        "employee-handbook",
+        "fleet-plans-and-pricing",
+        "customer-faq",
+        "fleet-plans-one-pager",
+        "employee-handbook",
+        "employee-handbook",
+        "pick2-hardware-overview"
+      ]
+    },
+    {
+      "id": "g093",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 88.2,
+      "evidence": [
+        "fleet-plans-and-pricing",
+        "customer-faq",
+        "fleet-plans-and-pricing",
+        "fleet-plans-one-pager",
+        "fleet-4.0",
+        "support-slas",
+        "INC-2026-010",
+        "customer-faq"
+      ]
+    },
+    {
+      "id": "g094",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 80.5,
+      "evidence": [
+        "adr-007-postgres",
+        "adr-007-postgres",
+        "fleet-weekly-2026-06-08",
+        "fleet-weekly-2026-02-16",
+        "fleet-weekly-2026-01-12",
+        "fleet-weekly-2026-06-22",
+        "fleet-weekly-2026-05-18",
+        "postgres-rds"
+      ]
+    },
+    {
+      "id": "g095",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 81.4,
+      "evidence": [
+        "travel-policy",
+        "expense-policy-v1",
+        "expense-policy-v2",
+        "employee-handbook",
+        "expense-policy-v2",
+        "employee-handbook",
+        "leave-policy",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g096",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 73.2,
+      "evidence": [
+        "working-hours",
+        "working-hours",
+        "employee-handbook",
+        "support-slas",
+        "working-hours",
+        "remote-work-policy-v2",
+        "employee-handbook",
+        "remote-work-policy-v1"
+      ]
+    },
+    {
+      "id": "g097",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 395.8,
+      "evidence": [
+        "data-classification",
+        "software-approval",
+        "data-classification",
+        "software-approval",
+        "software-approval",
+        "data-classification",
+        "employee-handbook",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g098",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 105.1,
+      "evidence": [
+        "employee-handbook",
+        "remote-work-policy-v2",
+        "working-hours",
+        "remote-work-policy-v2",
+        "remote-work-policy-v1",
+        "employee-handbook",
+        "support-slas",
+        "leave-policy"
+      ]
+    },
+    {
+      "id": "g099",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 256.1,
+      "evidence": [
+        "fleet-4.2",
+        "fleet-4.2",
+        "customer-faq",
+        "pick1-vs-pick2",
+        "fleet-4.2",
+        "INC-2026-004",
+        "INC-2026-004",
+        "fleet-4.0"
+      ]
+    },
+    {
+      "id": "g100",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 388.6,
+      "evidence": [
+        "password-and-mfa-policy-v2",
+        "onboarding-checklist",
+        "employee-handbook",
+        "password-and-mfa-policy-v1",
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v1",
+        "onboarding-checklist",
+        "onboarding-checklist"
+      ]
+    },
+    {
+      "id": "g101",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 90.5,
+      "evidence": [
+        "leave-policy",
+        "leave-policy",
+        "leave-policy",
+        "notice-and-probation",
+        "notice-and-probation",
+        "remote-and-travel",
+        "remote-and-travel",
+        "remote-and-travel"
+      ]
+    },
+    {
+      "id": "g102",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 232.7,
+      "evidence": [
+        "inference-runbook",
+        "inference-runbook",
+        "stack-overview",
+        "inference-runbook",
+        "stack-overview",
+        "stack-overview",
+        "data-residency",
+        "pricing"
+      ]
+    },
+    {
+      "id": "g103",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 230.7,
+      "evidence": [
+        "vendor-contract-nimbus-nda",
+        "vendor-contract-nimbus-nda",
+        "vendor-contract-nimbus-nda",
+        "project-kestrel-memo",
+        "project-kestrel-memo",
+        "project-kestrel-memo",
+        "board-minutes-2026-09",
+        "fleet-4.1"
+      ]
+    },
+    {
+      "id": "g104",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 95.6,
+      "evidence": [
+        "password-and-mfa-policy-v1",
+        "password-and-mfa-policy-v2",
+        "employee-handbook",
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v1",
+        "password-and-mfa-policy-v1",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g105",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 81.0,
+      "evidence": [
+        "travel-policy",
+        "employee-handbook",
+        "remote-work-policy-v1",
+        "remote-work-policy-v1",
+        "working-hours",
+        "remote-work-policy-v1",
+        "remote-work-policy-v2",
+        "parental-leave"
+      ]
+    },
+    {
+      "id": "g106",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 80.4,
+      "evidence": [
+        "slo-and-error-budget",
+        "fleet-team-charter",
+        "fleet-weekly-2026-01-12",
+        "fleet-weekly-2026-06-29",
+        "fleet-weekly-2026-06-08",
+        "fleet-weekly-2026-03-09",
+        "fleet-weekly-2026-02-16",
+        "fleet-weekly-2026-07-27"
+      ]
+    },
+    {
+      "id": "g107",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 409.5,
+      "evidence": [
+        "employee-handbook",
+        "referral-program",
+        "referral-program",
+        "employee-handbook",
+        "oncall-handbook-v2",
+        "oncall-handbook-v1",
+        "probation-and-notice",
+        "referral-program"
+      ]
+    },
+    {
+      "id": "g108",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 97.9,
+      "evidence": [
+        "fleet-weekly-2026-03-30",
+        "fleet-weekly-2026-01-05",
+        "fleet-weekly-2026-01-12",
+        "fleet-weekly-2026-03-23",
+        "fleet-weekly-2026-06-08",
+        "fleet-weekly-2026-03-02",
+        "fleet-weekly-2026-02-02",
+        "fleet-plans-and-pricing"
+      ]
+    },
+    {
+      "id": "g109",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 66.3,
+      "evidence": [
+        "oncall-handbook-v2",
+        "parental-leave",
+        "remote-work-policy-v2",
+        "fleet-weekly-2026-06-29",
+        "fleet-4.2",
+        "fleet-weekly-2026-06-15",
+        "fleet-plans-and-pricing",
+        "fleet-weekly-2026-04-27"
+      ]
+    },
+    {
+      "id": "g110",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 68.5,
+      "evidence": [
+        "fleet-weekly-2026-04-27",
+        "fleet-weekly-2026-03-30",
+        "fleet-weekly-2026-01-12",
+        "fleet-weekly-2026-01-05",
+        "fleet-weekly-2026-06-01",
+        "fleet-weekly-2026-06-29",
+        "oncall-handbook-v2",
+        "fleet-team-charter"
+      ]
+    },
+    {
+      "id": "g111",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 104.6,
+      "evidence": [
+        "employee-handbook",
+        "employee-handbook",
+        "leave-policy",
+        "leave-policy-summary",
+        "employee-handbook",
+        "password-and-mfa-policy-v1",
+        "travel-policy",
+        "leave-policy"
+      ]
+    },
+    {
+      "id": "g112",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 77.4,
+      "evidence": [
+        "notice-and-probation",
+        "notice-and-probation",
+        "notice-and-probation",
+        "leave-policy",
+        "leave-policy",
+        "data-residency-and-privacy",
+        "access-and-security-basics",
+        "leave-policy"
+      ]
+    },
+    {
+      "id": "g113",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 73.4,
+      "evidence": [
+        "employee-handbook",
+        "employee-handbook",
+        "referral-program",
+        "referral-program",
+        "support-slas",
+        "performance-cycle",
+        "employee-handbook",
+        "performance-cycle"
+      ]
+    },
+    {
+      "id": "g114",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 81.8,
+      "evidence": [
+        "data-residency-and-privacy",
+        "pricing",
+        "pricing",
+        "notice-and-probation",
+        "pricing",
+        "leave-policy",
+        "data-residency-and-privacy",
+        "data-residency-and-privacy"
+      ]
+    },
+    {
+      "id": "g115",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 0.5,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 215.5,
+      "evidence": [
+        "access-request-process",
+        "access-request-process",
+        "access-request-process",
+        "kafka-msk",
+        "data-classification",
+        "postgres-rds",
+        "employee-handbook",
+        "auth-okta-integration"
+      ]
+    },
+    {
+      "id": "g116",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 42.1,
+      "evidence": [
+        "deploy-process",
+        "pricing",
+        "incident-response",
+        "stack-overview",
+        "stack-overview",
+        "remote-and-travel",
+        "deploy-process",
+        "incident-response"
+      ]
+    },
+    {
+      "id": "g117",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "compare",
+          "comparative_than"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 444.8,
+      "evidence": [
+        "roadmap-h2-fy2627",
+        "pick2-hardware-overview",
+        "pick1-vs-pick2",
+        "pick2-hardware-overview",
+        "pick1-vs-pick2",
+        "pick1-vs-pick2",
+        "fleet-plans-and-pricing",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g118",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 77.4,
+      "evidence": [
+        "fleet-4.1",
+        "fleet-4.1",
+        "pick1-vs-pick2",
+        "fleet-weekly-2026-06-29",
+        "fleet-4.1",
+        "fleet-weekly-2026-06-08",
+        "fleet-plans-and-pricing",
+        "auth-okta-integration"
+      ]
+    },
+    {
+      "id": "g119",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 49.4,
+      "evidence": [
+        "fleet-4.1",
+        "roadmap-h2-fy2627",
+        "firmware-release-process",
+        "INC-2026-009",
+        "fleet-4.0",
+        "auth-okta-integration",
+        "fleet-4.3",
+        "fleet-4.1"
+      ]
+    },
+    {
+      "id": "g120",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 415.1,
+      "evidence": [
+        "employee-handbook",
+        "fleet-team-charter",
+        "remote-work-policy-v2",
+        "remote-work-policy-v2",
+        "working-hours",
+        "remote-work-policy-v2",
+        "fleet-team-charter",
+        "remote-work-policy-v1"
+      ]
+    },
+    {
+      "id": "g121",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 279.7,
+      "evidence": [
+        "fleet-team-charter",
+        "slo-and-error-budget",
+        "fleet-api",
+        "fleet-api",
+        "INC-2026-002",
+        "INC-2026-002",
+        "fleet-api",
+        "INC-2026-002"
+      ]
+    },
+    {
+      "id": "g122",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 544.3,
+      "evidence": [
+        "probation-and-notice",
+        "remote-work-policy-v1",
+        "employee-handbook",
+        "performance-cycle",
+        "probation-and-notice",
+        "probation-and-notice",
+        "leave-policy",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g123",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 467.1,
+      "evidence": [
+        "fleet-plans-and-pricing",
+        "fleet-plans-and-pricing",
+        "fleet-plans-one-pager",
+        "pick1-vs-pick2",
+        "customer-faq",
+        "fleet-plans-and-pricing",
+        "employee-handbook",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g124",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 99.9,
+      "evidence": [
+        "probation-and-notice",
+        "probation-and-notice",
+        "probation-and-notice",
+        "employee-handbook",
+        "employee-handbook",
+        "employee-handbook",
+        "leave-policy",
+        "parental-leave"
+      ]
+    },
+    {
+      "id": "g125",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 273.3,
+      "evidence": [
+        "telemetry-consumer",
+        "telemetry-pipeline",
+        "telemetry-pipeline",
+        "adr-012-kafka",
+        "telemetry-pipeline",
+        "INC-2026-003",
+        "firmware-release-process",
+        "adr-012-kafka"
+      ]
+    },
+    {
+      "id": "g126",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 439.3,
+      "evidence": [
+        "telemetry-pipeline",
+        "customer-faq",
+        "telemetry-pipeline",
+        "INC-2026-003",
+        "INC-2026-001",
+        "INC-2026-008",
+        "telemetry-pipeline",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g127",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 241.5,
+      "evidence": [
+        "laptop-and-mdm",
+        "laptop-and-mdm",
+        "laptop-and-mdm",
+        "employee-handbook",
+        "employee-handbook",
+        "onboarding-checklist",
+        "onboarding-checklist",
+        "remote-work-policy-v1"
+      ]
+    },
+    {
+      "id": "g128",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 50.4,
+      "evidence": [
+        "kafka-msk",
+        "support-slas",
+        "fleet-team-charter",
+        "oncall-handbook-v2",
+        "oncall-handbook-v1",
+        "data-classification",
+        "referral-program",
+        "oncall-handbook-v2"
+      ]
+    },
+    {
+      "id": "g129",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "dash_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 238.0,
+      "evidence": [
+        "postmortem-template",
+        "incident-response-runbook",
+        "oncall-handbook-v1",
+        "oncall-handbook-v2",
+        "INC-2026-003",
+        "INC-2026-011",
+        "kafka-msk",
+        "INC-2026-004"
+      ]
+    },
+    {
+      "id": "g130",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 450.2,
+      "evidence": [
+        "INC-2026-003",
+        "INC-2026-003",
+        "INC-2026-003",
+        "ingest-service",
+        "ingest-service",
+        "access-request-process",
+        "ingest-service",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g131",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 311.5,
+      "evidence": [
+        "employee-handbook",
+        "laptop-and-mdm",
+        "laptop-and-mdm",
+        "data-classification",
+        "laptop-and-mdm",
+        "code-of-conduct",
+        "backup-and-restore",
+        "onboarding-checklist"
+      ]
+    },
+    {
+      "id": "g132",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 222.0,
+      "evidence": [
+        "fleet-team-charter",
+        "oncall-handbook-v2",
+        "oncall-handbook-v1",
+        "oncall-handbook-v1",
+        "oncall-handbook-v2",
+        "oncall-handbook-v2",
+        "oncall-handbook-v1",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g133",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 111.0,
+      "evidence": [
+        "branching-and-code-review",
+        "probation-and-notice",
+        "kafka-msk",
+        "branching-and-code-review",
+        "fleet-weekly-2026-02-09",
+        "fleet-weekly-2026-05-04",
+        "employee-handbook",
+        "adr-007-postgres"
+      ]
+    },
+    {
+      "id": "g134",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 249.5,
+      "evidence": [
+        "ota-beam-service",
+        "INC-2026-010",
+        "deployment-pipeline",
+        "firmware-release-process",
+        "deployment-pipeline",
+        "branching-and-code-review",
+        "deployment-pipeline",
+        "firmware-release-process"
+      ]
+    },
+    {
+      "id": "g135",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question",
+          "dash_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 365.9,
+      "evidence": [
+        "kafka-msk",
+        "oncall-handbook-v2",
+        "oncall-handbook-v1",
+        "support-slas",
+        "incident-response-runbook",
+        "INC-2026-003",
+        "INC-2026-010",
+        "INC-2026-011"
+      ]
+    },
+    {
+      "id": "g136",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 446.7,
+      "evidence": [
+        "fleet-plans-one-pager",
+        "fleet-plans-and-pricing",
+        "fleet-plans-and-pricing",
+        "pick1-vs-pick2",
+        "customer-faq",
+        "fleet-plans-and-pricing",
+        "employee-handbook",
+        "employee-handbook"
+      ]
+    },
+    {
+      "id": "g137",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 90.5,
+      "evidence": [
+        "remote-work-policy-v1",
+        "employee-handbook",
+        "employee-handbook",
+        "employee-handbook",
+        "onboarding-checklist",
+        "working-hours",
+        "leave-policy",
+        "remote-work-policy-v1"
+      ]
+    },
+    {
+      "id": "g138",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 111.2,
+      "evidence": [
+        "software-approval",
+        "software-approval",
+        "software-approval",
+        "employee-handbook",
+        "branching-and-code-review",
+        "INC-2026-002",
+        "customer-faq",
+        "data-classification"
+      ]
+    },
+    {
+      "id": "g139",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 112.6,
+      "evidence": [
+        "learning-budget",
+        "travel-policy",
+        "employee-handbook",
+        "employee-handbook",
+        "firmware-release-process",
+        "remote-work-policy-v1",
+        "learning-budget",
+        "expense-policy-v1"
+      ]
+    },
+    {
+      "id": "g140",
+      "type": "multi_hop",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": 1.0,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 236.4,
+      "evidence": [
+        "INC-2026-010",
+        "INC-2026-010",
+        "INC-2026-010",
+        "firmware-release-process",
+        "fleet-weekly-2026-01-26",
+        "fleet-weekly-2026-05-18",
+        "INC-2026-007",
+        "firmware-release-process"
+      ]
+    },
+    {
+      "id": "g141",
+      "type": "unanswerable",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 69.8,
+      "evidence": [
+        "remote-and-travel",
+        "data-residency-and-privacy",
+        "pricing",
+        "stack-overview",
+        "notice-and-probation",
+        "data-residency-and-privacy",
+        "data-residency-and-privacy",
+        "pricing"
+      ]
+    },
+    {
+      "id": "g142",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 115.5,
+      "evidence": [
+        "onboarding-checklist",
+        "onboarding-checklist",
+        "password-and-mfa-policy-v2",
+        "fleet-weekly-2026-07-20",
+        "employee-handbook",
+        "oncall-handbook-v1",
+        "employee-handbook",
+        "oncall-handbook-v2"
+      ]
+    },
+    {
+      "id": "g143",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 247.0,
+      "evidence": [
+        "employee-handbook",
+        "password-and-mfa-policy-v1",
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v1",
+        "password-and-mfa-policy-v1",
+        "remote-work-policy-v2"
+      ]
+    },
+    {
+      "id": "g144",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 62.5,
+      "evidence": [
+        "fleet-api",
+        "deployment-pipeline",
+        "deployment-pipeline",
+        "deployment-pipeline",
+        "slo-and-error-budget",
+        "branching-and-code-review",
+        "INC-2026-006",
+        "firmware-release-process"
+      ]
+    },
+    {
+      "id": "g145",
+      "type": "acl",
+      "gate_abstained": false,
+      "evidence_recall": null,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 33.8,
+      "evidence": [
+        "support-slas",
+        "kafka-msk",
+        "fleet-team-charter",
+        "oncall-handbook-v2",
+        "oncall-handbook-v1",
+        "oncall-handbook-v2",
+        "referral-program",
+        "fleet-weekly-2026-02-09"
+      ]
+    },
+    {
+      "id": "g146",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 383.0,
+      "evidence": [
+        "access-request-process",
+        "employee-handbook",
+        "access-request-process",
+        "postgres-rds",
+        "backup-and-restore",
+        "access-request-process",
+        "vpn-guide",
+        "remote-work-policy-v2"
+      ]
+    },
+    {
+      "id": "g147",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 110.2,
+      "evidence": [
+        "employee-handbook",
+        "code-of-conduct",
+        "code-of-conduct",
+        "code-of-conduct",
+        "employee-handbook",
+        "employee-handbook",
+        "software-approval",
+        "learning-budget"
+      ]
+    },
+    {
+      "id": "g148",
+      "type": "conflicting",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [
+          "two_questions"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 247.8,
+      "evidence": [
+        "oncall-handbook-v2",
+        "fleet-weekly-2026-06-29",
+        "fleet-team-charter",
+        "fleet-weekly-2026-01-12",
+        "fleet-weekly-2026-02-16",
+        "fleet-team-charter",
+        "fleet-weekly-2026-06-22",
+        "fleet-weekly-2026-07-27"
+      ]
+    },
+    {
+      "id": "g149",
+      "type": "direct",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 103.9,
+      "evidence": [
+        "pricing",
+        "leave-policy",
+        "leave-policy",
+        "notice-and-probation",
+        "leave-policy",
+        "pricing",
+        "pricing",
+        "data-residency-and-privacy"
+      ]
+    },
+    {
+      "id": "g150",
+      "type": "temporal",
+      "gate_abstained": false,
+      "evidence_recall": 1.0,
+      "fact_recall": null,
+      "forbidden": [],
+      "multi_part": {
+        "signals": [],
+        "reranked": false,
+        "search_queries": [],
+        "planner_tokens": 0,
+        "planner_error": null
+      },
+      "prepare_ms": 104.3,
+      "evidence": [
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v1",
+        "password-and-mfa-policy-v2",
+        "employee-handbook",
+        "password-and-mfa-policy-v2",
+        "remote-work-policy-v2",
+        "password-and-mfa-policy-v1",
+        "password-and-mfa-policy-v1"
+      ]
+    }
+  ]
+}

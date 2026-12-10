@@ -10,11 +10,11 @@ Python 3.12, FastAPI, PostgreSQL + **pgvector** (vectors, HNSW) + Postgres full-
 `fake` providers for tests), local disk / S3 for files, minimal UI, structured logs + OpenTelemetry, Docker Compose,
 AWS (ECS or EC2 + RDS + S3), pytest (own `*_test` database, migrations applied, tables truncated per test).
 
-Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ streaming ✅ M7 prompt injection ✅ RLS ✅ tracing ✅ deploy (Docker stack + Render blueprint) ✅ (2026-12-09). Corpus 130 docs /
+Status: M1 ✅ M2 ✅ M3 ✅ M4 ✅ production slice ✅ M5 infra ✅ Redis ✅ M6 conflicts ✅ streaming ✅ M7 prompt injection ✅ RLS ✅ tracing ✅ deploy (Docker stack + Render blueprint) ✅ (2026-12-09) M6 multi-part questions ✅ (2026-12-10). Corpus 130 docs /
 3 tenants / 3 formats / 1,221 chunks (PDF headings from font size since 2026-12-05; re-index: scripts/reindex.py). Retrieval eval (61 q, k=5, production path = tenant session + RLS, 2026-12-09): hybrid+exact recall 0.948 / MRR 0.822
 (default; dense 0.931, keyword 0.914 after deterministic tie-break); MiniLM reranker measured not worth it → RERANK_ENABLED=false. Golden set: datasets/rag/golden.jsonl (150 q, 6 types). Harness: scripts/eval_generation.py
 (JUDGE_PROVIDER must differ from LLM_PROVIDER). Budget: Groq free ≈ 60 questions/day → run eval in slices (--limit/--types).
-Remaining misses: facts in noisy meeting notes, long-doc competition → M6 (recency signals, parent-child, query planner).
+Remaining misses: facts in noisy meeting notes, long-doc competition → M6 (recency signals, parent-child).
 Ops: request ids, JSON logs, /ready, per-key rate limits, reaper, document versioning with atomic retire, /admin/stats, non-root Docker.
 Redis (2026-12-04, note 07): answer cache (key = tenant + ACL scope + corpus version + normalised question/mode/top_k/model; bump
 cv:{tenant} AFTER any commit that changes retrievable content), Lua token-bucket limits shared across replicas, per-tenant daily
@@ -74,6 +74,18 @@ citations, p50/p95 1,481/4,102 ms. Weakest: conflicting 0.667, multi-hop 0.720. 
 correctness = must_abstain (judge's score kept as judge_correctness); the judge is told "System abstained"; re-score
 an old file with `eval_generation.py --rescore FILE`. Abstentions are never blank (NO_EVIDENCE_ANSWER / RETRY_ANSWER in
 generation/service.py): Gemini abstains with "" and the judge graded those 0.
+
+Multi-part questions (2026-12-10, note 14, app/generation/planner.py): regex gate (5 named MULTI_PART_SIGNALS; flags
+22/25 multi-hop + 25/125 others) → flagged questions get a cross-encoder rerank (MULTI_PART_RERANK=true) AFTER the
+weak-evidence gate (fetch CANDIDATE_POOL unreranked, gate on the fused score, then retrieval.rerank_candidates:
+logits can be negative). LLM query planner QUERY_PLANNER=off|auto|always (default off): question only (never doc
+text), sub-queries via the same tenant session, merge_interleaved, check_budget before + tokens added to budget at
+once and to usage/cost, any failure → no sub-queries. Exposed as context.multi_part. Golden multi-hop rows carry
+evidence_facts (regex per part, match with re.I|re.S) → fact_recall in eval_generation + scripts/eval_context.py
+(prepare_answer only, no answering LLM). A/B 47 flagged q (Gemini/Groq, same day): correctness 0.830 → 0.883 rerank,
+0.883 rerank+planner (+2.5 s p50, ~240 tok/q); all 150 offline: fact recall 0.880 → 0.960, other types unchanged,
++189 ms p50 on flagged only. render.yaml: MULTI_PART_RERANK=false. Judge noise: ±0.5 on questions with identical
+evidence → compare arms only within one day. Open: answer omits facts that are in the prompt (5/11 misses).
 
 Deploy (2026-12-09, note 13): one image, roles via deploy/start.sh (init | api | worker | all-in-one | any command);
 init and all-in-one run in ONE Python process (scripts/boot.py: 288 → 85 s cold start at 0.1 CPU; imports dominate).

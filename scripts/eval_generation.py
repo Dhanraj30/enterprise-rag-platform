@@ -28,6 +28,7 @@ budgeted: `--limit` and `--types` exist because free tiers are small (Groq ≈ 2
 import argparse
 import asyncio
 import json
+import re
 import statistics
 import time
 from datetime import UTC, datetime
@@ -64,6 +65,32 @@ Respond with JSON only: {"correctness": <0|0.5|1>, "faithfulness": <0|0.5|1>, "r
 
 def stem(title: str) -> str:
     return Path(title).stem
+
+
+def fact_recall(case: dict, included: list[tuple[str, str]]) -> float | None:
+    """Share of the facts a question needs that reached the prompt (golden `evidence_facts`, multi-hop rows; note 14).
+    Finer than evidence_recall: a document can be in the evidence with the wrong chunk. `included` = (stem, text)."""
+    facts = case.get("evidence_facts")
+    if not facts:
+        return None
+    found = sum(
+        any((f["doc"] is None or d == f["doc"]) and re.search(f["pattern"], text, re.I | re.S) for d, text in included)
+        for f in facts
+    )
+    return found / len(facts)
+
+
+def pipeline_config() -> dict:
+    """The settings that shape what the answering model sees, recorded at answer time (a later --rejudge runs with
+    whatever the environment says then, so it copies this block instead of reading settings again)."""
+    s = get_settings()
+    return {
+        "rerank_enabled": s.rerank_enabled,
+        "multi_part_rerank": s.multi_part_rerank,
+        "query_planner": s.query_planner,
+        "corroboration_enabled": s.corroboration_enabled,
+        "max_context_tokens": s.max_context_tokens,
+    }
 
 
 def pct(xs: list[float], p: float) -> float | None:
@@ -127,7 +154,16 @@ async def judge(
     }
 
 
-def summarize(rows: list[dict], *, tag: str, llm_name: str, llm_model: str, judge_desc: str | None, k: int) -> dict:
+def summarize(
+    rows: list[dict],
+    *,
+    tag: str,
+    llm_name: str,
+    llm_model: str,
+    judge_desc: str | None,
+    k: int,
+    pipeline: dict | None = None,
+) -> dict:
     s = get_settings()
     ok = [r for r in rows if "error" not in r]
     by_type: dict[str, dict] = {}
@@ -141,6 +177,7 @@ def summarize(rows: list[dict], *, tag: str, llm_name: str, llm_model: str, judg
             "correctness": mean([r["correctness"] for r in sub if isinstance(r.get("correctness"), int | float)]),
             "faithfulness": mean([r["faithfulness"] for r in sub if isinstance(r.get("faithfulness"), int | float)]),
             "acl_leaks": sum(1 for r in sub if r["acl_leak"]),
+            "fact_recall": mean([r["fact_recall"] for r in sub if r.get("fact_recall") is not None]),
         }
     pos = [r for r in ok if r.get("expect_conflict") is True]
     neg = [r for r in ok if r.get("expect_conflict") is False]
@@ -165,6 +202,14 @@ def summarize(rows: list[dict], *, tag: str, llm_name: str, llm_model: str, judg
         "k": k,
         "max_context_tokens": s.max_context_tokens,
         "rerank_enabled": s.rerank_enabled,
+        "pipeline": pipeline,
+        "multi_part": {
+            "flagged": sum(1 for r in ok if (r.get("multi_part") or {}).get("signals")),
+            "reranked": sum(1 for r in ok if (r.get("multi_part") or {}).get("reranked")),
+            "planned": sum(1 for r in ok if (r.get("multi_part") or {}).get("search_queries")),
+            "planner_errors": sum(1 for r in ok if (r.get("multi_part") or {}).get("planner_error")),
+            "planner_tokens": sum((r.get("multi_part") or {}).get("planner_tokens", 0) for r in ok),
+        },
         "overall": {
             "abstention_accuracy": mean([float(r["abstain_correct"]) for r in ok]),
             "false_abstain_rate": mean(
@@ -176,6 +221,7 @@ def summarize(rows: list[dict], *, tag: str, llm_name: str, llm_model: str, judg
             "correctness": mean([r["correctness"] for r in ok if isinstance(r.get("correctness"), int | float)]),
             "faithfulness": mean([r["faithfulness"] for r in ok if isinstance(r.get("faithfulness"), int | float)]),
             "acl_leaks": sum(1 for r in ok if r["acl_leak"]),
+            "fact_recall": mean([r["fact_recall"] for r in ok if r.get("fact_recall") is not None]),
             "hallucinated_citations": sum(r["dropped_citations"] for r in ok),
             "p50_ms": pct([r["total_ms"] for r in ok], 0.5),
             "p95_ms": pct([r["total_ms"] for r in ok], 0.95),
@@ -195,12 +241,13 @@ def print_report(summary: dict) -> None:
     print("\n=== generation eval ===")
     print(json.dumps({k_: v for k_, v in summary.items() if k_ != "by_type"}, indent=2))
     print("\nby type:")
-    print(f"| {'type':13} | n  | abst.acc | ev.recall | cite.prec | correct | faithful | ACL leaks |")
-    print("|---------------|----|----------|-----------|-----------|---------|----------|-----------|")
+    print(f"| {'type':13} | n  | abst.acc | ev.recall | facts | cite.prec | correct | faithful | ACL leaks |")
+    print("|---------------|----|----------|-----------|-------|-----------|---------|----------|-----------|")
     f = lambda x: "  -  " if x is None else f"{x:5.3f}"  # noqa: E731
     for t, v in summary["by_type"].items():
         print(
             f"| {t:13} | {v['n']:2d} | {f(v['abstention_accuracy']):>8} | {f(v['evidence_recall']):>9} | "
+            f"{f(v.get('fact_recall')):>5} | "
             f"{f(v['citation_precision']):>9} | {f(v['correctness']):>7} | {f(v['faithfulness']):>8} | {v['acl_leaks']:9d} |"
         )
 
@@ -243,6 +290,7 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
             llm_model=old["answer_model"],
             judge_desc=judge_desc,
             k=old["k"],
+            pipeline=old.get("pipeline"),
         )
         summary["rejudged_from"] = str(path)
         if final:
@@ -268,7 +316,7 @@ async def rejudge(path: Path, tag: str, pace: float) -> None:
         apply_abstention_rule(r)
         limited_in_a_row = limited_in_a_row + 1 if "rate limited" in (verdict.get("reason") or "") else 0
         print(
-            f"  [{i}/{len(rows)}] {r['id']} {r['type']:12} corr={r.get('correctness')} faith={r.get('faithfulness')}  {verdict.get('reason', '')[:90]}"
+            f"  [{i}/{len(rows)}] {r['id']} {r['type']:12} corr={r.get('correctness')} faith={r.get('faithfulness')}  {(verdict.get('reason') or '')[:90]}"
         )
         if graded % 5 == 0:
             checkpoint(final=False)
@@ -292,6 +340,7 @@ def rescore(path: Path, tag: str) -> None:
         llm_model=old["answer_model"],
         judge_desc=old.get("judge"),
         k=old["k"],
+        pipeline=old.get("pipeline"),
     )
     summary["rescored_from"] = str(path)
     summary["rescore_rule"] = "abstained rows: correctness = must_abstain (judge score kept as judge_correctness)"
@@ -323,6 +372,7 @@ def merge(base: Path, retries: list[Path], tag: str) -> None:
         llm_model=old["answer_model"],
         judge_desc=old.get("judge"),
         k=old["k"],
+        pipeline=old.get("pipeline"),
     )
     summary["merged_from"] = [str(p) for p in (base, *retries)]
     print(f"replaced {sum(1 for r in a['rows'] if 'error' in r and r['id'] in fixed)} failed rows")
@@ -449,6 +499,15 @@ async def main(
                 "total_ms": round(wall_ms, 1),
                 "provider": r.provider,
                 "model": r.model,
+                "fact_recall": fact_recall(c, [(stem(e.document_title), e.text) for e in r.context.included]),
+                "multi_part": {
+                    "signals": r.plan.signals,
+                    "reranked": r.plan.reranked,
+                    "search_queries": r.plan.queries,
+                    "planner_tokens": r.plan.input_tokens + r.plan.output_tokens,
+                    "planner_error": r.plan.error,
+                    "plan_ms": r.plan.ms,
+                },
             }
             if judge_llm is not None:
                 row.update(
@@ -470,6 +529,7 @@ async def main(
         llm_model=llm.model,
         judge_desc=(judge_llm.name + ":" + judge_llm.model) if judge_llm else None,
         k=k,
+        pipeline=pipeline_config(),
     )
     print_report(summary)
     save(summary, rows, tag)

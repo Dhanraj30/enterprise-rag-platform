@@ -190,7 +190,7 @@ uv run ruff check . && uv run ruff format .
 | 3 | Retrieval: dense, keyword, hybrid (RRF), reranking, measured comparison | ✅ |
 | 4 | Generation: provider adapter (Groq / Gemini / Ollama / Claude), context budget + trace, server-validated citations, abstention | ✅ |
 | 5 | Evaluation: golden set, recall@k, faithfulness, latency, cost | ✅ all 150 answered (Gemini) and judged (Groq) |
-| 6 | Answer quality: conflicting sources ✅, recency signals, query planner for multi-hop | 🟡 |
+| 6 | Answer quality: conflicting sources ✅, multi-part questions (gate + rerank; LLM query planner built, measured, off) ✅, recency signals | 🟡 |
 | 7 | Guardrails & ops: Redis cache + shared rate limits + token budgets ✅, streaming ✅, prompt-injection defences + red-team eval ✅, row-level security ✅, OpenTelemetry tracing ✅ | ✅ |
 | 8 | Deploy: full Docker stack ✅, Render blueprint tested under free-tier limits ✅, public demo ⏳ | 🟡 |
 
@@ -343,9 +343,52 @@ a blank reply to a question that has no answer in the documents. Two fixes:
   score is kept as `judge_correctness`, and the judge is now told whether the system abstained. Re-scoring the same
   judged file (`--rescore`, no new LLM calls) changed 16 rows (15 up, 1 down): 0.767 → 0.863.
 
-The weak spots are multi-hop (0.720) and conflicting sources (0.667): next up is query decomposition (Milestone 6).
+The weak spots were multi-hop (0.720) and conflicting sources (0.667). Multi-part questions are addressed below.
 (Earlier versions of this README quoted 0.952 / 1,468 / 3,965 ms: that was the run before the 3 failed questions
 were re-run.)
+
+### Multi-part questions (Milestone 6, 2026-12-10)
+"Which topic does the consumer read, **and** what incident hit it in April?" One search for the whole sentence
+ranks the dominant half; the other half's passage can miss the 8 evidence slots. Error analysis: 5 of the 11
+multi-hop questions that lost points did not have a needed fact in the prompt. Three tools, measured against each
+other ([`app/generation/planner.py`](app/generation/planner.py)):
+
+- **Gate:** 5 named regex patterns ("… and what …", "compare", "longer than", two questions, "- how …"), no LLM.
+  It flags 22 of 25 multi-hop and 25 of 125 other golden questions.
+- **Rerank flagged questions** (`MULTI_PART_RERANK`, default on): a cross-encoder re-scores the 30 candidates,
+  **after** the weak-evidence gate, whose threshold is for fused scores (cross-encoder logits can be negative).
+- **LLM query planner** (`QUERY_PLANNER=off|auto|always`, default off):
+  - sub-queries, each searched under the same tenant session and ACL, interleaved;
+  - sees only the question, never document text;
+  - its tokens count toward the budget and usage;
+  - any failure falls back to the plain search.
+
+Every multi-hop golden row now lists the facts each part needs (`evidence_facts`, a regex per part).
+[`scripts/eval_context.py`](scripts/eval_context.py) checks them in the assembled prompt without an answering LLM.
+
+**What reaches the prompt** (all 150 questions, production code path, no LLM; flagged questions only change):
+
+| | evidence recall | multi-hop facts in prompt | multi-hop questions with every fact | prepare p50 / p95, flagged | other |
+|---|---|---|---|---|---|
+| rerank off | 0.959 | 0.880 | 19 / 25 | 84 / 108 ms | 79 / 110 ms |
+| rerank on | **0.972** | **0.960** | **23 / 25** | 273 / 501 ms | 81 / 115 ms |
+
+ACL, conflicting, direct and temporal evidence recall are unchanged, with 0 forbidden documents. Merge strategies
+for planner sub-queries were measured offline (facts in prompt, of 50: baseline 44, RRF 43, reserved slots 48,
+interleave 49 with reranked sub-queries), and interleave won.
+
+**Answers, A/B on the 47 flagged questions** (Gemini `3.5-flash-lite` answers, Groq `gpt-oss-120b` judges, same day):
+
+| arm | correctness | multi-hop (22) | faithfulness | facts in prompt | abstention acc. | retrieval p50 | planner tokens |
+|---|---|---|---|---|---|---|---|
+| baseline | 0.830 | 0.795 | 0.946 | 0.864 | 0.957 | 104 ms | 0 |
+| **rerank** (default) | **0.883** | **0.841** | **0.968** | 0.955 | 0.979 | 282 ms | 0 |
+| rerank + planner | 0.883 | 0.818 | 0.957 | 0.977 | 1.000 | 3,021 ms | ≈ 240 / question |
+
+- The clear wins: two questions where the baseline model saw half the facts and abstained, and now answers correctly.
+- The planner fixes one more retrieval miss but no answer score, and adds 2.5 s (p50, free tier). So it is off.
+- Caveat: 4 questions had every fact in the prompt in all arms and still moved by 0.5 between arms (answering and
+  judging noise). Differences of ±0.02 are within noise at n = 47.
 
 ## Prompt-injection defences (Milestone 7)
 

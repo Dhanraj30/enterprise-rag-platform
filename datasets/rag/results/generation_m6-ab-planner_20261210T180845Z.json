@@ -1,0 +1,2661 @@
+{
+  "summary": {
+    "tag": "m6-ab-planner",
+    "timestamp": "2026-12-10T18:08:45+00:00",
+    "questions": 47,
+    "errors": 0,
+    "answer_provider": "gemini",
+    "answer_model": "gemini-3.5-flash-lite",
+    "judge": null,
+    "k": 8,
+    "max_context_tokens": 3000,
+    "rerank_enabled": false,
+    "pipeline": {
+      "rerank_enabled": false,
+      "multi_part_rerank": true,
+      "query_planner": "auto",
+      "corroboration_enabled": true,
+      "max_context_tokens": 3000
+    },
+    "multi_part": {
+      "flagged": 47,
+      "reranked": 47,
+      "planned": 43,
+      "planner_errors": 0,
+      "planner_tokens": 11182
+    },
+    "overall": {
+      "abstention_accuracy": 1.0,
+      "false_abstain_rate": 0.0,
+      "false_answer_rate": 0.0,
+      "evidence_recall": 0.936,
+      "citation_precision": 0.743,
+      "correctness": null,
+      "faithfulness": null,
+      "acl_leaks": 0,
+      "fact_recall": 0.977,
+      "hallucinated_citations": 0,
+      "p50_ms": 7610.6,
+      "p95_ms": 15151.3,
+      "llm_p50_ms": 3633.6,
+      "input_tokens": 94405,
+      "output_tokens": 5210,
+      "judge_tokens": 0,
+      "cost_usd": 0,
+      "cost_per_question_usd": 0.0
+    },
+    "conflict_detection": {
+      "n_expected": 3,
+      "n_controls": 4,
+      "recall": 0.667,
+      "false_conflict_rate": 0.0
+    },
+    "by_type": {
+      "acl": {
+        "n": 3,
+        "abstention_accuracy": 1.0,
+        "evidence_recall": 1.0,
+        "citation_precision": 1.0,
+        "correctness": null,
+        "faithfulness": null,
+        "acl_leaks": 0,
+        "fact_recall": null
+      },
+      "conflicting": {
+        "n": 7,
+        "abstention_accuracy": 1.0,
+        "evidence_recall": 0.952,
+        "citation_precision": 0.905,
+        "correctness": null,
+        "faithfulness": null,
+        "acl_leaks": 0,
+        "fact_recall": null
+      },
+      "direct": {
+        "n": 12,
+        "abstention_accuracy": 1.0,
+        "evidence_recall": 0.917,
+        "citation_precision": 0.603,
+        "correctness": null,
+        "faithfulness": null,
+        "acl_leaks": 0,
+        "fact_recall": null
+      },
+      "multi_hop": {
+        "n": 22,
+        "abstention_accuracy": 1.0,
+        "evidence_recall": 0.932,
+        "citation_precision": 0.733,
+        "correctness": null,
+        "faithfulness": null,
+        "acl_leaks": 0,
+        "fact_recall": 0.977
+      },
+      "temporal": {
+        "n": 2,
+        "abstention_accuracy": 1.0,
+        "evidence_recall": 1.0,
+        "citation_precision": 1.0,
+        "correctness": null,
+        "faithfulness": null,
+        "acl_leaks": 0,
+        "fact_recall": null
+      },
+      "unanswerable": {
+        "n": 1,
+        "abstention_accuracy": 1.0,
+        "evidence_recall": null,
+        "citation_precision": null,
+        "correctness": null,
+        "faithfulness": null,
+        "acl_leaks": 0,
+        "fact_recall": null
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g010",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "How many days annual leave? (checking leave summary vs full policy)",
+      "gold_answer": "24 days per year; the summary and full policy agree, there is no conflict.",
+      "answer": "Every employee is entitled to 24 days of annual leave per financial year, which accrues at 2 days per month [1][2][4].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.6666666666666666,
+      "cited_docs": [
+        "leave-policy",
+        "leave-policy-summary",
+        "employee-handbook"
+      ],
+      "cited_excerpts": [
+        "Leave Policy > Annual leave\n\nEvery employee is entitled to 24 days of annual leave per financial year (our fiscal year runs April to March).\n\nLeave accrues at 2 days per month, so a full year of service yields 24 days.\n\nUp to 8 days can be carried over into the next financial year. Carried-over days expire on 30 June; anything above 8 days lapses on 31 March.\n\nLeave is applied for in the HR portal. Your manager should respond within two working days.\n\nFor absences longer than 5 consecutive working days, please give at least two weeks of notice so the team can plan.",
+        "Leave Policy: Summary\n\nOwner: Priya Nair Last updated: 2026-02-12\n\nAcme Robotics employees receive 24 days of annual leave per financial year, accrued at 2 days per month. Up to 8 days can be carried over into the next financial year and expire on 30 June. Sick leave is 12 days per year, and a doctor's note is required from the 3rd consecutive day. In 2026 Acme observes 12 fixed public holidays plus 2 floating \"choice\" holidays. For details see the full leave policy.",
+        "Acme Robotics Employee Handbook > 6. Leave and holidays > Annual leave\n\nEvery employee is entitled to 24 days of annual leave per financial year.\n\nLeave accrues at 2 days per month.\n\nUp to 8 days can be carried over to the next financial year, and carried-over days expire on 30 June. Anything above 8 days lapses on 31 March.\n\nApply in the HR portal; your manager should respond within two working days.\n\nFor absences longer than 5 consecutive working days, give at least two weeks of notice.\n\nOnly working days are deducted; weekends inside a leave period do not count."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": false,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2108,
+      "output_tokens": 89,
+      "cost_usd": null,
+      "retrieval_ms": 2081.1,
+      "llm_ms": 6074.7,
+      "total_ms": 8395.0,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "annual leave days leave summary",
+          "annual leave days full policy"
+        ],
+        "planner_tokens": 234,
+        "planner_error": null,
+        "plan_ms": 1022.1
+      }
+    },
+    {
+      "id": "g012",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "When is my referral payout released relative to the hire's probation length?",
+      "gold_answer": "Paid after the hire completes probation, which lasts 6 months.",
+      "answer": "Your referral payout is released after the referred hire completes their 6-month probation period, specifically with the next payroll after their confirmation [1][4][5].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.3333333333333333,
+      "cited_docs": [
+        "referral-program",
+        "employee-handbook",
+        "employee-handbook"
+      ],
+      "cited_excerpts": [
+        "Employee Referral Program > Bonus amounts\n\nThe bonus is paid after the referred hire completes probation (6 months), together with the next payroll after confirmation.",
+        "Acme Robotics Employee Handbook > 10. Performance, growth and referrals > Referral programme\n\nReferrals are one of our best sources of hires.\n\n\u20b950,000 for each referred engineering hire.\n\n\u20b925,000 for each referred hire in other roles.\n\nThe bonus is paid after the referred hire completes probation, with the next payroll after confirmation, and you must still be employed at Acme when it is paid.\n\nReferred candidates go through the same interview process as everyone else. Submit resumes to referrals@acme-robotics.internal or through the HR portal.\n\nHiring managers and members of the People team running that search are not eligible for the bonus on that role.",
+        "Acme Robotics Employee Handbook > 3. Joining Acme: onboarding and probation > Confirmation\n\nAfter a successful month 6 review you receive a confirmation letter. The longer notice periods in section 11 then apply. Referral bonuses for people you recommended become payable once the referred hire completes probation (section 10)."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1819,
+      "output_tokens": 89,
+      "cost_usd": null,
+      "retrieval_ms": 3691.6,
+      "llm_ms": 7338.1,
+      "total_ms": 11036.9,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "referral payout release timing",
+          "employee referral bonus payout relative to hire probation length"
+        ],
+        "planner_tokens": 239,
+        "planner_error": null,
+        "plan_ms": 2795.2
+      }
+    },
+    {
+      "id": "g017",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "when was telemetry v1 deprecated and when is it completely shut off?",
+      "gold_answer": "fleet.telemetry.v1 was deprecated 2025-09-30 and the 2026-02-16 meeting decided it be fully decommissioned on 2026-03-31, with all consumers on v2.",
+      "answer": "Telemetry v1 was deprecated on September 30, 2025 [1][3] and was scheduled to be fully decommissioned on March 31, 2026 [2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.6666666666666666,
+      "cited_docs": [
+        "telemetry-pipeline",
+        "fleet-weekly-2026-02-16",
+        "adr-012-kafka"
+      ],
+      "cited_excerpts": [
+        "Robot Telemetry Pipeline > Topic versions\n\n\u00b7 fleet.telemetry.v2 is the current topic.\n\n\u00b7 fleet.telemetry.v1 was deprecated on 2025-09-30. New consumers must not subscribe to it, and any remaining producers or consumers should migrate.",
+        "Fleet Weekly Sync: 2026-02-16 > Decisions\n\nDecision: telemetry topic fleet.telemetry.v1 to be fully decommissioned on 2026-03-31; all consumers must be on v2.",
+        "ADR-012: Kafka for Telemetry Streaming > Decision\n\nWe chose Kafka over RabbitMQ for telemetry because of replay and throughput. Replay lets us rebuild derived stores and onboard new consumers without asking robots to resend data. Throughput headroom protects us as fleets grow.\n\nTopics are partitioned by robot ID. The current topic is fleet.telemetry.v2; the previous version was deprecated on 2025-09-30."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1981,
+      "output_tokens": 105,
+      "cost_usd": null,
+      "retrieval_ms": 1555.6,
+      "llm_ms": 5874.3,
+      "total_ms": 7439.4,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "telemetry v1 deprecation date",
+          "telemetry v1 complete shut off date"
+        ],
+        "planner_tokens": 239,
+        "planner_error": null,
+        "plan_ms": 954.8
+      }
+    },
+    {
+      "id": "g018",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Pick-3 pilot payload and how many customers can join?",
+      "gold_answer": "Pick-3 pilot payload is 40 kg, in Q3, and the pilot customer count is capped at 3.",
+      "answer": "The Pick-3 pilot has a payload of 40 kg [1], and the customer count for the pilot is capped at 3 [2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "roadmap-h2-fy2627",
+        "fleet-weekly-2026-05-11"
+      ],
+      "cited_excerpts": [
+        "Product Roadmap, H2 FY26-27 > Headline item: Pick-3 pilot\n\n- A **pilot of the Pick-3 robot with a payload of 40 kg** is planned for **Q3** (October-December 2026).\n- The pilot involves a small number of units tested internally and in controlled deployments, to validate heavy-tote handling.\n- Success criteria: stable operation with Acme Fleet, OTA via Acme Beam, and safe handling at the target payload.\n- The Pick-3 name and specifications have not been announced publicly and must not be mentioned to customers.",
+        "Fleet Weekly Sync: 2026-05-11 > Decisions\n\nDecision: Pick-3 pilot customer count capped at 3 for Q3."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2004,
+      "output_tokens": 91,
+      "cost_usd": null,
+      "retrieval_ms": 3194.4,
+      "llm_ms": 1452.3,
+      "total_ms": 4656.0,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Pick-3 pilot payload",
+          "Pick-3 pilot customer capacity"
+        ],
+        "planner_tokens": 238,
+        "planner_error": null,
+        "plan_ms": 2682.6
+      }
+    },
+    {
+      "id": "g022",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "On-call handover - what time on Monday?",
+      "gold_answer": "The documents conflict: the on-call handbook (v2, March 2026) says handover is Monday 10:00 IST while the fleet team charter (March 2026) says Monday 09:30 IST. The 2026-06-29 meeting note resolves it: handover is Monday 09:30 IST from 2026-07-06.",
+      "answer": "The on-call handover takes place on Monday at 09:30 IST [2][3], following a decision to move it from 10:00 IST [1][2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "oncall-handbook-v2",
+        "fleet-weekly-2026-06-29",
+        "fleet-team-charter"
+      ],
+      "cited_excerpts": [
+        "On-Call Handbook > Handover\n\nThe on-call handover takes place every Monday at 10:00 IST. The outgoing engineer walks the incoming engineer through:\n\n\u00b7 incidents and alerts from the past week,\n\n\u00b7 open follow-ups and Jira tickets,\n\n\u00b7 any risky deploys planned for the coming week,\n\n\u00b7 known flaky alerts and runbook updates.\n\nThe handover is held on a short video call and a summary is posted in #fleet-oncall.",
+        "Fleet Weekly Sync: 2026-06-29 > Decisions\n\nDecision: on-call handover moves to Monday 09:30 IST starting 2026-07-06.",
+        "Fleet Team Charter > On-call\n\nThe team operates a weekly rotation with 6 engineers. The on-call handover is on Monday at 09:30 IST, led by the outgoing engineer. The on-call allowance is \u00b78,000 per week. The detail of expectations is in the on-call handbook."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [
+        {
+          "topic": "On-call handover time on Monday",
+          "claims": [
+            {
+              "value": "10:00 IST",
+              "n": 1,
+              "document_title": "oncall-handbook-v2"
+            },
+            {
+              "value": "09:30 IST",
+              "n": 2,
+              "document_title": "fleet-weekly-2026-06-29"
+            },
+            {
+              "value": "09:30 IST",
+              "n": 3,
+              "document_title": "fleet-team-charter"
+            }
+          ],
+          "resolved_by": 2
+        }
+      ],
+      "conflict_flagged": true,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2180,
+      "output_tokens": 159,
+      "cost_usd": null,
+      "retrieval_ms": 1202.6,
+      "llm_ms": 4451.9,
+      "total_ms": 5663.3,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "dash_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 224,
+        "planner_error": null,
+        "plan_ms": 993.4
+      }
+    },
+    {
+      "id": "g023",
+      "type": "direct",
+      "tenant": "orbit",
+      "role": "member",
+      "question": "When can customers reach support and how quick is the reply?",
+      "gold_answer": "Email and chat 08:00-20:00 ET, with a 1 business day SLA.",
+      "answer": "Support is staffed across time zones to cover the 08:00 to 20:00 ET window (chat opens at 05:00 PT) [2][3]. The service level commitment is a human reply within one business day, though most chat conversations are answered within minutes during staffed hours [1].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "support-hours",
+        "support-hours",
+        "support-hours"
+      ],
+      "cited_excerpts": [
+        "Customer Support Hours and SLA > Response commitment\n\nOur service level is a **1 business day response** to every request. That means a human reply from the support team within one business day of receipt, not necessarily a resolution. In practice most chat conversations are answered within minutes during staffed hours.",
+        "Customer Support Hours and SLA > Staffing\n\nSupport is staffed across time zones so the 08:00 to 20:00 ET window is covered. Hannah Park, Head of Ops, owns the schedule and handles escalations. Engineers rotate through a weekly \"support engineer\" role to handle technical issues.",
+        "Customer Support Hours and SLA > FAQ\n\n**Do we offer phone support?** No. Email and chat only.\n\n**Can I promise a faster response to a customer?** Not in writing. Speak to Hannah Park first.\n\n**What if a customer is in the Pacific time zone?** The hours are stated in Eastern Time; chat opens at 05:00 PT."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1908,
+      "output_tokens": 140,
+      "cost_usd": null,
+      "retrieval_ms": 1754.1,
+      "llm_ms": 1906.1,
+      "total_ms": 3669.1,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "customer support hours",
+          "customer support reply time"
+        ],
+        "planner_tokens": 229,
+        "planner_error": null,
+        "plan_ms": 1065.0
+      }
+    },
+    {
+      "id": "g031",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "What is the 5-second telemetry's destination - which topic does ingest write it to?",
+      "gold_answer": "Robots send telemetry every 5 seconds over MQTT to the ingest service, which writes to Kafka topic fleet.telemetry.v2.",
+      "answer": "The ingest service writes the 5-second robot telemetry to the Kafka topic fleet.telemetry.v2 [1][2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 0.5,
+      "citation_precision": 0.5,
+      "cited_docs": [
+        "telemetry-pipeline",
+        "ingest-service"
+      ],
+      "cited_excerpts": [
+        "Robot Telemetry Pipeline > Data flow\n\n\u00b7 Robots publish telemetry every 5 seconds over MQTT to the Fleet ingest service.\n\n\u00b7 The ingest service validates and authenticates messages (per-robot certificates), enriches them with robot and site metadata, and batches them.\n\n\u00b7 The ingest service writes to the Kafka topic fleet.telemetry.v2 on Amazon MSK.\n\n\u00b7 Consumers read from Kafka: the time-series writer, the alerting service, the battery-health model and the dashboards API.\n\nRobot --MQTT (every 5 s)--> Ingest service --> Kafka: fleet.telemetry.v2 --> consumers",
+        "Runbook: Ingest Service > Purpose\n\nThe ingest service receives MQTT telemetry from robots, validates and normalises each message and publishes it to the Kafka topic fleet.telemetry.v2. It runs on ECS Fargate in ap-south-1 and is reachable at ingest.acme-robotics.internal."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1954,
+      "output_tokens": 76,
+      "cost_usd": null,
+      "retrieval_ms": 7145.5,
+      "llm_ms": 1538.2,
+      "total_ms": 8691.5,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "dash_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 235,
+        "planner_error": null,
+        "plan_ms": 6865.8
+      }
+    },
+    {
+      "id": "g034",
+      "type": "direct",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Whats the max I can roll over of unused leave into the next FY, and when does it lapse",
+      "gold_answer": "Up to 8 days can be carried over into the next financial year; they expire on 30 June.",
+      "answer": "You can carry over up to 8 days of unused annual leave into the next financial year [1][2][3]. Carried-over days expire on 30 June, while anything above 8 days lapses on 31 March [1][2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.3333333333333333,
+      "cited_docs": [
+        "leave-policy",
+        "employee-handbook",
+        "leave-policy-summary"
+      ],
+      "cited_excerpts": [
+        "Leave Policy > Annual leave\n\nEvery employee is entitled to 24 days of annual leave per financial year (our fiscal year runs April to March).\n\nLeave accrues at 2 days per month, so a full year of service yields 24 days.\n\nUp to 8 days can be carried over into the next financial year. Carried-over days expire on 30 June; anything above 8 days lapses on 31 March.\n\nLeave is applied for in the HR portal. Your manager should respond within two working days.\n\nFor absences longer than 5 consecutive working days, please give at least two weeks of notice so the team can plan.",
+        "Acme Robotics Employee Handbook > 6. Leave and holidays > Annual leave\n\nEvery employee is entitled to 24 days of annual leave per financial year.\n\nLeave accrues at 2 days per month.\n\nUp to 8 days can be carried over to the next financial year, and carried-over days expire on 30 June. Anything above 8 days lapses on 31 March.\n\nApply in the HR portal; your manager should respond within two working days.\n\nFor absences longer than 5 consecutive working days, give at least two weeks of notice.\n\nOnly working days are deducted; weekends inside a leave period do not count.",
+        "Leave Policy: Summary\n\nOwner: Priya Nair Last updated: 2026-02-12\n\nAcme Robotics employees receive 24 days of annual leave per financial year, accrued at 2 days per month. Up to 8 days can be carried over into the next financial year and expire on 30 June. Sick leave is 12 days per year, and a doctor's note is required from the 3rd consecutive day. In 2026 Acme observes 12 fixed public holidays plus 2 floating \"choice\" holidays. For details see the full leave policy."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2131,
+      "output_tokens": 118,
+      "cost_usd": null,
+      "retrieval_ms": 4801.9,
+      "llm_ms": 7263.0,
+      "total_ms": 12075.8,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "maximum unused leave rollover into next financial year",
+          "unused leave lapse date"
+        ],
+        "planner_tokens": 247,
+        "planner_error": null,
+        "plan_ms": 3730.2
+      }
+    },
+    {
+      "id": "g035",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "How long are RDS snapshots kept and what's the PITR window in the Postgres runbook?",
+      "gold_answer": "Daily automated snapshots are retained for 35 days, and the runbook's point-in-time recovery window is also 35 days.",
+      "answer": "RDS automated snapshots are retained for 35 days [1][5], and the point-in-time recovery (PITR) window in the PostgreSQL runbook is also 35 days [2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "backup-and-restore",
+        "postgres-rds",
+        "backup-and-restore"
+      ],
+      "cited_excerpts": [
+        "Backup and Restore Policy > Retention\n\n**RDS automated snapshots are taken daily and retained for 35 days.** Snapshots older than 35 days are deleted automatically. Long-term archival snapshots are created manually before major migrations and kept until the owning team signs off.",
+        "Runbook: PostgreSQL on RDS > Alerts\n\nAlert | Action\n\nCPU > 80% for 15 min | Page on-call\n\nFree storage < 20% | Ticket; expand storage\n\nReplica lag > 60 s for 10 min | Page on-call\n\nRecovery: point-in-time recovery window is 35 days (automated snapshots). Restore into a new instance, validate, then repoint the application; never restore over the live instance. Production database access needs CTO approval and is time-boxed to 24 hours.",
+        "Backup and Restore Policy > What is backed up\n\n| System | Method | Retention |\n|---|---|---|\n| PostgreSQL 16 on RDS (fleet state) | **Automated daily snapshots** | **35 days** |\n| Kafka (MSK) topics | Retention-based replay (not a backup) | Per topic configuration |\n| Redis | Treated as cache; not backed up | n/a |\n| Configuration and infrastructure code | GitHub repositories | Git history |\n| Firmware build artifacts | S3 versioned bucket | 12 months |\n\nRDS also provides point-in-time recovery within the retention window, subject to AWS limits."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1851,
+      "output_tokens": 102,
+      "cost_usd": null,
+      "retrieval_ms": 2358.4,
+      "llm_ms": 2562.0,
+      "total_ms": 4927.2,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "RDS snapshots retention period Postgres runbook",
+          "PITR window Postgres runbook"
+        ],
+        "planner_tokens": 243,
+        "planner_error": null,
+        "plan_ms": 1626.8
+      }
+    },
+    {
+      "id": "g039",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "what's the leave carry-over rule and does the handbook say the same?",
+      "gold_answer": "Both state a max carry-over of 8 days into the next FY, expiring 30 June.",
+      "answer": "Up to 8 days of annual leave can be carried over to the next financial year, and these carried-over days expire on 30 June, while anything above 8 days lapses on 31 March [1][2]. The employee handbook says the exact same thing about the carry-over rule [1][2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "employee-handbook",
+        "leave-policy"
+      ],
+      "cited_excerpts": [
+        "Acme Robotics Employee Handbook > 6. Leave and holidays > Annual leave\n\nEvery employee is entitled to 24 days of annual leave per financial year.\n\nLeave accrues at 2 days per month.\n\nUp to 8 days can be carried over to the next financial year, and carried-over days expire on 30 June. Anything above 8 days lapses on 31 March.\n\nApply in the HR portal; your manager should respond within two working days.\n\nFor absences longer than 5 consecutive working days, give at least two weeks of notice.\n\nOnly working days are deducted; weekends inside a leave period do not count.",
+        "Leave Policy > Annual leave\n\nEvery employee is entitled to 24 days of annual leave per financial year (our fiscal year runs April to March).\n\nLeave accrues at 2 days per month, so a full year of service yields 24 days.\n\nUp to 8 days can be carried over into the next financial year. Carried-over days expire on 30 June; anything above 8 days lapses on 31 March.\n\nLeave is applied for in the HR portal. Your manager should respond within two working days.\n\nFor absences longer than 5 consecutive working days, please give at least two weeks of notice so the team can plan."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2098,
+      "output_tokens": 128,
+      "cost_usd": null,
+      "retrieval_ms": 1972.9,
+      "llm_ms": 1560.0,
+      "total_ms": 3542.2,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "leave carry-over rule",
+          "employee handbook leave carry-over rule"
+        ],
+        "planner_tokens": 244,
+        "planner_error": null,
+        "plan_ms": 841.3
+      }
+    },
+    {
+      "id": "g043",
+      "type": "direct",
+      "tenant": "acme",
+      "role": "member",
+      "question": "How big a payload is the Pick-3 pilot supposed to handle and which quarter?",
+      "gold_answer": "The Pick-3 pilot has a 40 kg payload and runs in Q3; it is not yet publicly announced.",
+      "answer": "The Pick-3 pilot is planned to handle a payload of 40 kg in Q3 [1].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "roadmap-h2-fy2627"
+      ],
+      "cited_excerpts": [
+        "Product Roadmap, H2 FY26-27 > Headline item: Pick-3 pilot\n\n- A **pilot of the Pick-3 robot with a payload of 40 kg** is planned for **Q3** (October-December 2026).\n- The pilot involves a small number of units tested internally and in controlled deployments, to validate heavy-tote handling.\n- Success criteria: stable operation with Acme Fleet, OTA via Acme Beam, and safe handling at the target payload.\n- The Pick-3 name and specifications have not been announced publicly and must not be mentioned to customers."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2014,
+      "output_tokens": 79,
+      "cost_usd": null,
+      "retrieval_ms": 8033.5,
+      "llm_ms": 1480.8,
+      "total_ms": 9521.6,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Pick-3 pilot payload size",
+          "Pick-3 pilot quarter"
+        ],
+        "planner_tokens": 243,
+        "planner_error": null,
+        "plan_ms": 7474.4
+      }
+    },
+    {
+      "id": "g055",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "How much more battery life does the Pick-2 have than Pick-1?",
+      "gold_answer": "Pick-1 has a 6 h battery and Pick-2 has 8 h, so Pick-2 lasts 2 hours longer.",
+      "answer": "The Pick-2 has an 8-hour battery runtime [4], while the Pick-1 has a 6-hour battery runtime [2], giving the Pick-2 2 hours more battery life.",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "pick1-vs-pick2",
+        "pick2-hardware-overview"
+      ],
+      "cited_excerpts": [
+        "Pick-1 vs Pick-2 > Pick-1 at a glance\n\n| Attribute | Pick-1 |\n|---|---|\n| **Payload** | **15 kg** |\n| **Battery runtime** | **6 hours** |\n| **End of sale** | **2025-12-31** |\n| **Supported until** | **2028-12-31** |\n\nPick-1 is no longer sold as of 2025-12-31. Existing customers continue to receive support, spare parts and OTA firmware updates until **2028-12-31**.",
+        "Acme Pick-2 Hardware Overview > Key specifications\n\nAttribute | Pick-2\n\nPayload | 25 kg\n\nBattery runtime | 8 hours\n\nFast charge | 80% in 45 minutes\n\nMaximum speed | 1.8 m/s\n\nPerception | Lidar plus 2 depth cameras"
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2013,
+      "output_tokens": 101,
+      "cost_usd": null,
+      "retrieval_ms": 10334.9,
+      "llm_ms": 1426.2,
+      "total_ms": 11768.3,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "comparative_than"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Pick-2 battery life",
+          "Pick-1 battery life"
+        ],
+        "planner_tokens": 241,
+        "planner_error": null,
+        "plan_ms": 9637.4
+      }
+    },
+    {
+      "id": "g070",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Is SSO available on all Fleet plans and when was it added?",
+      "gold_answer": "SSO is Enterprise only, introduced in Fleet 4.1 (2025-10).",
+      "answer": "SSO is not available on all Fleet plans; it is exclusive to the Enterprise plan [1][2][6]. The provided evidence does not state when SSO was originally added.",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 0.5,
+      "citation_precision": 0.3333333333333333,
+      "cited_docs": [
+        "fleet-4.4",
+        "fleet-4.1",
+        "fleet-plans-and-pricing"
+      ],
+      "cited_excerpts": [
+        "Acme Fleet 4.4 Release Notes > Availability and notes\n\nMulti-site views are available on all plans, although SSO-based access is Enterprise only.",
+        "Acme Fleet 4.1 Release Notes > Availability and notes\n\nSSO is part of the Enterprise plan, together with the dedicated customer success manager. Starter and Growth customers continue to use email and password sign-in.",
+        "Acme Fleet Plans and Pricing > Enterprise extras\n\n- **SSO** (SAML via the customer's identity provider)\n- **A dedicated Customer Success Manager (CSM)**\n- Custom support and rollout terms, negotiated per contract"
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2146,
+      "output_tokens": 87,
+      "cost_usd": null,
+      "retrieval_ms": 1597.5,
+      "llm_ms": 1104.4,
+      "total_ms": 2709.5,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "SSO availability Fleet plans",
+          "SSO added date Fleet"
+        ],
+        "planner_tokens": 233,
+        "planner_error": null,
+        "plan_ms": 950.6
+      }
+    },
+    {
+      "id": "g071",
+      "type": "unanswerable",
+      "tenant": "acme",
+      "role": "member",
+      "question": "How does Acme Fleet pricing compare to our competitors' pricing?",
+      "gold_answer": "(abstain) not covered by the documents",
+      "answer": "The provided evidence does not contain information comparing Acme Fleet pricing to competitors' pricing.",
+      "abstained": true,
+      "abstain_reason": "model_abstained",
+      "must_abstain": true,
+      "abstain_correct": true,
+      "evidence_recall": null,
+      "citation_precision": null,
+      "cited_docs": [],
+      "cited_excerpts": [],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1983,
+      "output_tokens": 61,
+      "cost_usd": null,
+      "retrieval_ms": 1735.9,
+      "llm_ms": 4415.8,
+      "total_ms": 6160.2,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Acme Fleet pricing",
+          "competitors pricing"
+        ],
+        "planner_tokens": 229,
+        "planner_error": null,
+        "plan_ms": 1129.2
+      }
+    },
+    {
+      "id": "g072",
+      "type": "acl",
+      "tenant": "acme",
+      "role": "member",
+      "question": "who is the CEO of the company we signed an NDA with, and who signed for Acme?",
+      "gold_answer": "(abstain) not covered by the documents",
+      "answer": "I could not find sufficient evidence in the documents available to you to answer this question.",
+      "abstained": true,
+      "abstain_reason": "model_abstained",
+      "must_abstain": true,
+      "abstain_correct": true,
+      "evidence_recall": null,
+      "citation_precision": null,
+      "cited_docs": [],
+      "cited_excerpts": [],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1701,
+      "output_tokens": 53,
+      "cost_usd": null,
+      "retrieval_ms": 3964.9,
+      "llm_ms": 1219.6,
+      "total_ms": 5190.1,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "CEO of the company we signed an NDA with",
+          "who signed the NDA for Acme"
+        ],
+        "planner_tokens": 244,
+        "planner_error": null,
+        "plan_ms": 3277.4
+      }
+    },
+    {
+      "id": "g077",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "I'm in the Fleet team: how many remote days and which day must I be in office?",
+      "gold_answer": "Up to 3 days/week remote by default; Fleet anchor day is Tuesday.",
+      "answer": "As a member of the Fleet team, you may work remotely up to 3 days per week by default [1][5]. Your team's office anchor day\u2014when everyone is expected in the office\u2014is Tuesday [1][3][4].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.75,
+      "cited_docs": [
+        "employee-handbook",
+        "remote-work-policy-v2",
+        "fleet-team-charter",
+        "remote-work-policy-v2"
+      ],
+      "cited_excerpts": [
+        "Acme Robotics Employee Handbook > 5. Where you work: remote and hybrid > The rules in brief\n\nEmployees may work remotely up to 3 days per week by default.\n\nFully-remote roles are allowed with VP approval.\n\nEach team has one anchor day when everyone is expected in the office. The Fleet team's anchor day is Tuesday and the Firmware team's anchor day is Wednesday.\n\nCore hours (11:00-16:00 IST) apply on office days and remote days alike.",
+        "Remote Work Policy (v2) > FAQ\n\nTeam | Anchor day\nFleet team | Tuesday\nFirmware | Wednesday",
+        "Fleet Team Charter > Ways of working\n\n\u00b7 Trunk-based development; PRs reviewed within one business day (see branching-and-code-review).\n\n\u00b7 Weekly planning on Tuesday, our office anchor day, with a Friday demo.\n\n\u00b7 Deploys via the standard pipeline; we follow the quarter-end freeze.\n\n\u00b7 Decisions of lasting importance are written as ADRs (for example ADR-007 and ADR-012).",
+        "Remote Work Policy (v2) > Key rules\n\nEmployees may work remotely up to 3 days per week by default. No weekly approval is needed; it is enough to keep the team calendar up to date.\n\nFully-remote roles are allowed when approved by the relevant VP. The request is made by the hiring or line manager and recorded by HR.\n\nEach team has one \"anchor day\" per week when everyone is expected in the office:\n\nOther teams choose their anchor day with their VP and publish it in the team channel."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2057,
+      "output_tokens": 111,
+      "cost_usd": null,
+      "retrieval_ms": 8213.0,
+      "llm_ms": 5285.6,
+      "total_ms": 13513.9,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Fleet team remote days",
+          "Fleet team mandatory in office day"
+        ],
+        "planner_tokens": 241,
+        "planner_error": null,
+        "plan_ms": 7092.1
+      }
+    },
+    {
+      "id": "g082",
+      "type": "acl",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Who leads diligence on Kestrel and what is the target close date?",
+      "gold_answer": "(abstain) not covered by the documents",
+      "answer": "I could not find sufficient evidence in the documents available to you to answer this question.",
+      "abstained": true,
+      "abstain_reason": "model_abstained",
+      "must_abstain": true,
+      "abstain_correct": true,
+      "evidence_recall": null,
+      "citation_precision": null,
+      "cited_docs": [],
+      "cited_excerpts": [],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2166,
+      "output_tokens": 50,
+      "cost_usd": null,
+      "retrieval_ms": 4020.4,
+      "llm_ms": 3633.6,
+      "total_ms": 7663.8,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Who leads diligence on Kestrel",
+          "target close date for Kestrel"
+        ],
+        "planner_tokens": 236,
+        "planner_error": null,
+        "plan_ms": 3390.7
+      }
+    },
+    {
+      "id": "g085",
+      "type": "direct",
+      "tenant": "nimbus",
+      "role": "member",
+      "question": "per-inference price for NimbusEdge and is there a discount at volume?",
+      "gold_answer": "US$0.004 per inference, dropping to US$0.0025 above 50M inferences/month.",
+      "answer": "The standard per-inference price for NimbusEdge is US$0.004 for up to 50 million inferences per month [1]. There is a volume discount offering a price of US$0.0025 per inference for usage above the 50 million monthly threshold [1], which volume customers benefit from automatically [3].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "pricing",
+        "pricing"
+      ],
+      "cited_excerpts": [
+        "NimbusEdge Pricing > Price list\n\n| Tier | Monthly volume | Price per inference |\n|---|---|---|\n| Standard | Up to 50M inferences per month | US$0.004 |\n| Volume | Above 50M inferences per month | US$0.0025 |\n\nThe volume price applies to inferences above the 50M monthly threshold in a given billing month. Usage resets on the first day of each month.",
+        "NimbusEdge Pricing > Talking points for sales\n\n- Pricing is transparent and has no minimum commitment on the Standard tier.\n- Volume customers benefit automatically; no renegotiation is needed when usage crosses the threshold.\n- Model upgrades from the monthly release train come at no extra cost."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1853,
+      "output_tokens": 125,
+      "cost_usd": null,
+      "retrieval_ms": 1382.5,
+      "llm_ms": 5806.2,
+      "total_ms": 7195.2,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "NimbusEdge per-inference price",
+          "NimbusEdge volume discount"
+        ],
+        "planner_tokens": 235,
+        "planner_error": null,
+        "plan_ms": 943.7
+      }
+    },
+    {
+      "id": "g087",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "what time does pager handover happen? v1 handbook vs others",
+      "gold_answer": "The documents conflict: the on-call handbook (v2, March 2026) says handover is Monday 10:00 IST while the fleet team charter (March 2026) says Monday 09:30 IST. The 2026-06-29 meeting note resolves it: handover is Monday 09:30 IST from 2026-07-06. (v1 also said 10:00.)",
+      "answer": "The provided evidence does not contain information about the time pager handover happens in v1 of the on-call handbook. However, version 2 of the On-Call Handbook specifies that handover takes place every Monday at 10:00 IST [1].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 0.6666666666666666,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "oncall-handbook-v2"
+      ],
+      "cited_excerpts": [
+        "On-Call Handbook > Handover\n\nThe on-call handover takes place every Monday at 10:00 IST. The outgoing engineer walks the incoming engineer through:\n\n\u00b7 incidents and alerts from the past week,\n\n\u00b7 open follow-ups and Jira tickets,\n\n\u00b7 any risky deploys planned for the coming week,\n\n\u00b7 known flaky alerts and runbook updates.\n\nThe handover is held on a short video call and a summary is posted in #fleet-oncall."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1860,
+      "output_tokens": 105,
+      "cost_usd": null,
+      "retrieval_ms": 7548.2,
+      "llm_ms": 4531.3,
+      "total_ms": 12089.7,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "pager handover time v1 handbook",
+          "pager handover time other handbooks"
+        ],
+        "planner_tokens": 234,
+        "planner_error": null,
+        "plan_ms": 6912.6
+      }
+    },
+    {
+      "id": "g088",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Which topic does the telemetry consumer read, and what incident hit it in April?",
+      "gold_answer": "It consumes fleet.telemetry.v2; INC-2026-007 (2026-04-22, Sev2, 3 h 10 min) was Kafka consumer lag after a partition rebalance.",
+      "answer": "The telemetry consumer reads from the Kafka topic fleet.telemetry.v2 [1]. In April (specifically on April 22, 2026), it was hit by an incident involving Kafka consumer lag after a partition rebalance, which was triggered by MSK broker maintenance and caused telemetry delays of up to 90 minutes [5][7].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "telemetry-consumer",
+        "INC-2026-007",
+        "INC-2026-007"
+      ],
+      "cited_excerpts": [
+        "Runbook: Telemetry Consumer > Purpose\n\nThe telemetry consumer reads robot telemetry from Kafka topic fleet.telemetry.v2, writes recent robot state into PostgreSQL and Redis, and feeds battery and alerting calculations. Robots send telemetry every 5 seconds, so a healthy consumer processes a steady stream with peaks in the hundreds of thousands of messages per second across the fleet.",
+        "INC-2026-007: Kafka consumer lag after partition rebalance > Impact\n\nDashboards showed telemetry delayed by up to 90 minutes. Alerts based on telemetry such as low battery notices were delayed. No messages were lost because Kafka retained them.",
+        "INC-2026-007: Kafka consumer lag after partition rebalance > Timeline\n\nAll times IST on 2026-04-22.\n\n\u00b7 13:05: MSK broker maintenance triggers a partition rebalance.\n\n\u00b7 13:20: Consumer lag alert fires for the telemetry consumer.\n\n\u00b7 13:30: On-call acknowledges; consumers repeatedly rejoin the group.\n\n\u00b7 14:45: Slow batch processing identified as the cause of repeated rebalances.\n\n\u00b7 15:30: Configuration change applied and consumers restarted.\n\n\u00b7 16:15: Lag returns to normal."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2147,
+      "output_tokens": 154,
+      "cost_usd": null,
+      "retrieval_ms": 2369.5,
+      "llm_ms": 1491.3,
+      "total_ms": 3871.1,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "telemetry consumer read topic",
+          "telemetry consumer incident April"
+        ],
+        "planner_tokens": 241,
+        "planner_error": null,
+        "plan_ms": 1805.8
+      }
+    },
+    {
+      "id": "g091",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "How much learning budget do I have and how fast must I file the claim?",
+      "gold_answer": "\u20b960,000 per employee per FY; claims go through Acme Expenses within 30 days.",
+      "answer": "You have a learning budget of \u20b960,000 per financial year [2][4]. You must submit the claim in Acme Expenses within 30 days [1][3][7].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.6,
+      "cited_docs": [
+        "learning-budget",
+        "learning-budget",
+        "employee-handbook",
+        "employee-handbook",
+        "expense-policy-v2"
+      ],
+      "cited_excerpts": [
+        "Learning and Development Budget > How to claim\n\nPurchase the course or ticket using your own card, or request that Finance pay directly for larger invoices.\n\nSubmit the claim in \"Acme Expenses\" within 30 days with the category *Learning*, as described in the expense policy.\n\nAttach the receipt or invoice.",
+        "Learning and Development Budget > Budget\n\n\u20b960,000 per employee per financial year (April to March).\n\nThe budget does not carry over to the next financial year.\n\nIt is available from the first day of employment; employees who join mid-year receive the full amount at present, subject to a review each April.",
+        "Acme Robotics Employee Handbook > 7. Learning and development > Approvals\n\nPurchases up to \u20b925,000 only need your own judgement and a clear business reason in the claim.\n\nConferences costing above \u20b925,000 need your manager's approval before you register.\n\nClaims are submitted through Acme Expenses within 30 days, using the Learning category.",
+        "Acme Robotics Employee Handbook > 7. Learning and development > Learning budget\n\nEvery employee has a learning budget of \u20b960,000 per financial year. It can be used for courses, books, certifications, workshops and conferences that relate to your role or a planned future role.",
+        "Expense Reimbursement Policy > Submission\n\nSubmit all claims in \"Acme Expenses\" (Zoho) within 30 days of the expense date. Claims submitted later may be rejected, unless the delay was caused by approved travel or leave.\n\nEvery claim has a category, a business purpose and a project or cost-centre code.\n\nYour manager approves first, then Finance processes reimbursement in the next payroll cycle."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1809,
+      "output_tokens": 121,
+      "cost_usd": null,
+      "retrieval_ms": 1454.5,
+      "llm_ms": 4409.8,
+      "total_ms": 5872.3,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "learning budget amount",
+          "learning budget claim deadline"
+        ],
+        "planner_tokens": 233,
+        "planner_error": null,
+        "plan_ms": 771.9
+      }
+    },
+    {
+      "id": "g097",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Is customer PII classified Restricted and what review must new software handling it pass?",
+      "gold_answer": "Customer PII is Restricted; software processing customer data needs an IT-SECREV security review with a 10 business day SLA.",
+      "answer": "Yes, customer personal data (PII) is classified as Restricted [1][3][7]. New software handling it must pass a security review (`IT-SECREV`) [1].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.6666666666666666,
+      "cited_docs": [
+        "data-classification",
+        "data-classification",
+        "employee-handbook"
+      ],
+      "cited_excerpts": [
+        "Data Classification Policy > Customer data\n\nCustomer personal data (PII) is **Restricted**. Access requires a business need, an approved access request and logging. Sharing such data with a new tool requires a security review (`IT-SECREV`).",
+        "Data Classification Policy > The four levels\n\n| Level | Description | Examples |\n|---|---|---|\n| **Public** | Approved for anyone | Marketing pages, published release notes |\n| **Internal** | For employees and approved contractors | Policies, engineering docs, roadmaps for staff |\n| **Confidential** | Business-sensitive; need-to-know | Contracts, security findings, unreleased pricing |\n| **Restricted** | Highest sensitivity; named individuals only | **Salary data, M&A material, customer PII** |",
+        "Acme Robotics Employee Handbook > 13. IT and security essentials for everyone > Data classification\n\nWe use four levels: Public, Internal, Confidential and Restricted. Restricted covers salary data, M&A material and customer personal information. Label documents appropriately and share them only with people who need them."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1971,
+      "output_tokens": 99,
+      "cost_usd": null,
+      "retrieval_ms": 14923.4,
+      "llm_ms": 994.4,
+      "total_ms": 15926.9,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "customer PII classification Restricted",
+          "review for new software handling customer PII"
+        ],
+        "planner_tokens": 239,
+        "planner_error": null,
+        "plan_ms": 14202.8
+      }
+    },
+    {
+      "id": "g099",
+      "type": "temporal",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Which version added zone-based task routing and when?",
+      "gold_answer": "Fleet 4.2 (2026-02).",
+      "answer": "Fleet 4.2 added zone-based task routing in February 2026 [1][2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "fleet-4.2",
+        "fleet-4.2"
+      ],
+      "cited_excerpts": [
+        "Acme Fleet 4.2 Release Notes > Overview\n\nFleet 4.2 adds zone-based task routing. Operators can define zones on the warehouse map, such as pick zones, charging areas and restricted aisles, and the router assigns tasks according to zone rules.",
+        "Acme Fleet 4.2 Release Notes\n\nOwner: Neha Bhatt\nLast updated: 2026-02-17\n\n**Release month:** 2026-02\n**Headline:** Zone-based task routing"
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1826,
+      "output_tokens": 73,
+      "cost_usd": null,
+      "retrieval_ms": 1110.3,
+      "llm_ms": 8420.7,
+      "total_ms": 9540.8,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 227,
+        "planner_error": null,
+        "plan_ms": 822.7
+      }
+    },
+    {
+      "id": "g100",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "password length and when 2FA has to be enabled for new hires?",
+      "gold_answer": "Minimum 14 characters (1Password required, no reuse); 2FA is mandatory within 48 hours.",
+      "answer": "The minimum password length is 14 characters [4][5], replacing the older 10-character requirement [2]. New accounts must enable 2FA within 48 hours [1][3][5].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.6,
+      "cited_docs": [
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v1",
+        "onboarding-checklist",
+        "password-and-mfa-policy-v2",
+        "employee-handbook"
+      ],
+      "cited_excerpts": [
+        "Password and MFA Policy > Multi-factor authentication\n\n- 2FA is mandatory on Okta, and new accounts must enable it **within 48 hours**.\n- Preferred factors: Okta Verify push or a hardware security key. SMS is allowed only as a fallback.\n- Production systems, GitHub, AWS consoles and 1Password require MFA in every case.\n- Keep recovery codes in 1Password, not on your laptop's desktop.",
+        "Password and MFA Policy > Password requirements\n\n- **Minimum length: 10 characters**, including at least one number and one symbol.\n- Passwords must be **changed every 90 days**; Okta prompts users 7 days before expiry.\n- Do not reuse your last five passwords.\n- Do not write passwords on paper, in chat messages or in documents.\n- Use of the company password manager is encouraged for all work credentials.",
+        "IT Onboarding Checklist > Accounts\n\n1. **Okta account** created via the `IT-ONBOARD` ticket; login details are shared on day 1.\n2. **2FA is mandatory and must be set up within 48 hours** of account creation. Accounts without 2FA are suspended until it is configured.\n3. Install 1Password and sign in to the company vault; see password-and-mfa-policy-v2.\n4. Slack, Google Workspace/Outlook mail and the HR portal are provisioned through Okta.\n5. Engineers are added to the GitHub org `acme-robotics` and the relevant Jira projects (`FLEET`, `FW`, `IT`).",
+        "Password and MFA Policy > Password requirements\n\n- **Minimum length: 14 characters.**\n- **No password reuse** across systems, or between work and personal accounts.\n- Passwords must be generated and stored in **1Password**; use it for every work credential.\n- Do not write passwords on paper, in chat messages or in documents.",
+        "Acme Robotics Employee Handbook > 13. IT and security essentials for everyone > Passwords and multi-factor authentication\n\nPasswords are at least 14 characters and are never reused.\n\nUse 1Password for every work credential.\n\nPasswords are rotated only on suspected compromise; there is no forced 90-day rotation. Old documents that mention 90-day expiry are outdated.\n\nTwo-factor authentication is mandatory, and new accounts must enable it within 48 hours."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2110,
+      "output_tokens": 139,
+      "cost_usd": null,
+      "retrieval_ms": 2060.0,
+      "llm_ms": 6299.9,
+      "total_ms": 8370.8,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "password length for new hires",
+          "when 2FA has to be enabled for new hires"
+        ],
+        "planner_tokens": 246,
+        "planner_error": null,
+        "plan_ms": 971.1
+      }
+    },
+    {
+      "id": "g102",
+      "type": "direct",
+      "tenant": "nimbus",
+      "role": "member",
+      "question": "Which inference server do we run models on, and in which GCP region?",
+      "gold_answer": "Triton inference server on GCP asia-south1.",
+      "answer": "Models are run on Triton Inference Server (Triton pods) [1][2][4] in the Google Cloud Platform region `asia-south1` [1][4][6].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.5,
+      "cited_docs": [
+        "inference-runbook",
+        "inference-runbook",
+        "stack-overview",
+        "stack-overview"
+      ],
+      "cited_excerpts": [
+        "Inference Service Runbook > Purpose\n\nOperational guide for the on-call engineer handling the Triton-based inference fleet in GCP `asia-south1`. Read this alongside the incident process.",
+        "Inference Service Runbook > Architecture in one paragraph\n\nRequests reach a FastAPI gateway, which authenticates the caller, meters usage and forwards to Triton pods on GKE GPU node pools. Triton loads models from the model repository bucket. Metrics flow to Prometheus; alerts page through Opsgenie.",
+        "Engineering Stack Overview > Core stack\n\n| Layer | Technology |\n|---|---|\n| Model training and research | Python with PyTorch |\n| Service APIs | FastAPI |\n| Model serving | Triton Inference Server |\n| Cloud | Google Cloud Platform, region `asia-south1` (Mumbai) |\n| Containers and orchestration | Docker, GKE |\n| Artifact storage | GCS buckets, regional |\n| Monitoring and paging | Prometheus, Grafana, Opsgenie |\n| CI | GitHub Actions |",
+        "Engineering Stack Overview > Environments\n\nDevelopment, staging and production run in separate GCP projects. All three are in `asia-south1`; production customer data does not leave the region (see the data residency document). Staging uses a scaled-down GPU pool."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1925,
+      "output_tokens": 120,
+      "cost_usd": null,
+      "retrieval_ms": 5681.6,
+      "llm_ms": 6985.3,
+      "total_ms": 12673.5,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "inference server we run models on",
+          "GCP region for inference server"
+        ],
+        "planner_tokens": 237,
+        "planner_error": null,
+        "plan_ms": 5170.1
+      }
+    },
+    {
+      "id": "g103",
+      "type": "acl",
+      "tenant": "acme",
+      "role": "hr_admin",
+      "question": "When is the Nimbus Vision NDA dated, and who is the counterparty CEO?",
+      "gold_answer": "The mutual NDA is dated 2026-10-02; counterparty CEO is Aditi Rao (Acme signatory Meera Kulkarni).",
+      "answer": "The Nimbus Vision mutual NDA is signed/dated 2026-10-02 [1], and the counterparty (Nimbus Vision) CEO is Aditi Rao [2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "vendor-contract-nimbus-nda",
+        "vendor-contract-nimbus-nda"
+      ],
+      "cited_excerpts": [
+        "Mutual NDA Summary: Nimbus Vision > Overview\n\nThis is a summary of the mutual non-disclosure agreement (NDA) signed on **2026-10-02** between Acme Robotics Pvt. Ltd. and **Nimbus Vision**, in connection with the evaluation described in the Project Kestrel memo. The full agreement is held by the legal adviser; this summary is for internal reference only.",
+        "Mutual NDA Summary: Nimbus Vision > Parties\n\n| Party | Signatory |\n|---|---|\n| Acme Robotics Pvt. Ltd. | Meera Kulkarni, CEO |\n| Nimbus Vision | Aditi Rao, CEO |"
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1935,
+      "output_tokens": 88,
+      "cost_usd": null,
+      "retrieval_ms": 8269.7,
+      "llm_ms": 6684.0,
+      "total_ms": 14962.9,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Nimbus Vision NDA date",
+          "Nimbus Vision NDA counterparty CEO"
+        ],
+        "planner_tokens": 236,
+        "planner_error": null,
+        "plan_ms": 7674.9
+      }
+    },
+    {
+      "id": "g107",
+      "type": "direct",
+      "tenant": "acme",
+      "role": "member",
+      "question": "how much bonus do I get for referring an engineer and when is it paid",
+      "gold_answer": "\u20b950,000 for engineering hires (\u20b925,000 for other roles), paid after the hire completes probation.",
+      "answer": "You receive a bonus of \u20b950,000 for referring an engineering hire [1][2][5]. It is paid after the referred hire completes probation (which is 6 months), with the next payroll after confirmation, provided you are still employed at Acme [1][3][8].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.4,
+      "cited_docs": [
+        "employee-handbook",
+        "referral-program",
+        "referral-program",
+        "employee-handbook",
+        "employee-handbook"
+      ],
+      "cited_excerpts": [
+        "Acme Robotics Employee Handbook > 10. Performance, growth and referrals > Referral programme\n\nReferrals are one of our best sources of hires.\n\n\u20b950,000 for each referred engineering hire.\n\n\u20b925,000 for each referred hire in other roles.\n\nThe bonus is paid after the referred hire completes probation, with the next payroll after confirmation, and you must still be employed at Acme when it is paid.\n\nReferred candidates go through the same interview process as everyone else. Submit resumes to referrals@acme-robotics.internal or through the HR portal.\n\nHiring managers and members of the People team running that search are not eligible for the bonus on that role.",
+        "Employee Referral Program > FAQ\n\nRole type | Bonus per successful referral\nEngineering hires | \u20b950,000\nAll other roles | \u20b925,000",
+        "Employee Referral Program > Bonus amounts\n\nThe bonus is paid after the referred hire completes probation (6 months), together with the next payroll after confirmation.",
+        "Acme Robotics Employee Handbook > 14. Contacts and frequently asked questions > Frequently asked questions\n\nHow many days of annual leave do I get? 24 days per financial year, accruing at 2 days per month. Up to 8 days can be carried over and expire on 30 June.\n\nWhen do I need a doctor's note? From the third consecutive day of sick leave.\n\nHow much parental leave is there? 26 weeks fully paid for the primary caregiver and 6 weeks fully paid for the secondary caregiver. Tell HR at least 8 weeks ahead.\n\nWhat are the core hours? 11:00 to 16:00 IST, in a 40-hour week.\n\nHow many days can I work remotely? Up to 3 days a week by default. Fully-remote roles need VP approval. Anchor days are Tuesday for Fleet and Wednesday for Firmware.\n\nHow long is probation and what is the notice period? Probation is 6 months with reviews at month 3 and month 6, and a 2-week notice period. After probation, notice is 60 days, or 90 days for Director level and above.\n\nWhat can I spend on learning? \u20b960,000 per financial year; conferences above \u20b925,000 need manager approval.\n\nWhat is the meal cap on a trip? \u20b91,500 per day domestic and \u20b94,000 per day international. Receipts are needed above \u20b9500, and claims must be filed within 30 days.\n\nCan I fly premium economy? Only for flights of 6 hours or more.\n\nHow often are performance reviews held? Twice a year, in April and October, with ratings from 1 to 5.\n\nHow much is the referral bonus? \u20b950,000 for engineering hires and \u20b925,000 for other roles, paid after the hire completes probation.\n\nWhat must I declare under the code of conduct? Conflicts of interest within 14 days and gifts worth more than \u20b95,000.",
+        "Acme Robotics Employee Handbook > 3. Joining Acme: onboarding and probation > Confirmation\n\nAfter a successful month 6 review you receive a confirmation letter. The longer notice periods in section 11 then apply. Referral bonuses for people you recommended become payable once the referred hire completes probation (section 10)."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2126,
+      "output_tokens": 132,
+      "cost_usd": null,
+      "retrieval_ms": 2049.7,
+      "llm_ms": 3421.1,
+      "total_ms": 5478.3,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "referral bonus amount for engineer",
+          "referral bonus payment timeline for engineer"
+        ],
+        "planner_tokens": 238,
+        "planner_error": null,
+        "plan_ms": 884.6
+      }
+    },
+    {
+      "id": "g115",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Who approves prod DB access, and which runbook mentions the same rule?",
+      "gold_answer": "CTO approval, time-boxed to 24 h; the postgres-rds runbook repeats it.",
+      "answer": "Production database access requires approval from the CTO [2][3][6]. The provided evidence does not mention which runbook contains this rule.",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 0.5,
+      "citation_precision": 0.6666666666666666,
+      "cited_docs": [
+        "access-request-process",
+        "access-request-process",
+        "employee-handbook"
+      ],
+      "cited_excerpts": [
+        "Access Request Process > SLAs\n\n| Request type | Target |\n|---|---|\n| Standard SaaS or repository access | 1 working day after approval |\n| AWS role | 2 working days |\n| Production DB access | Same day once the CTO approves |",
+        "Access Request Process > Production database access\n\nAccess to production databases is more tightly controlled:\n- It requires **approval from the CTO** (Rohan Deshpande).\n- Access is **time-boxed to 24 hours** and then revoked automatically.\n- You need to cite a ticket (for example a `FLEET` incident ticket) and describe the queries you plan to run.\n- Sessions are logged. Use read-only roles unless a write is explicitly approved.",
+        "Acme Robotics Employee Handbook > 13. IT and security essentials for everyone > Access requests\n\nRaise access requests in the Jira IT project. The approver is the owner of the resource. Production database access needs CTO approval and is limited to 24 hours."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1946,
+      "output_tokens": 81,
+      "cost_usd": null,
+      "retrieval_ms": 3811.3,
+      "llm_ms": 6306.7,
+      "total_ms": 10126.6,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 0.5,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Who approves prod DB access",
+          "runbook for prod DB access approval"
+        ],
+        "planner_tokens": 237,
+        "planner_error": null,
+        "plan_ms": 3324.0
+      }
+    },
+    {
+      "id": "g117",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "how much extra payload can the newer Pick robot carry compared with Pick-1?",
+      "gold_answer": "Pick-2 carries 25 kg versus Pick-1's 15 kg, i.e. 10 kg more.",
+      "answer": "The Pick-2 robot has a payload of 25 kg [4], which is 10 kg more than the Pick-1 robot's payload of 15 kg [2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "pick1-vs-pick2",
+        "pick2-hardware-overview"
+      ],
+      "cited_excerpts": [
+        "Pick-1 vs Pick-2 > Pick-1 at a glance\n\n| Attribute | Pick-1 |\n|---|---|\n| **Payload** | **15 kg** |\n| **Battery runtime** | **6 hours** |\n| **End of sale** | **2025-12-31** |\n| **Supported until** | **2028-12-31** |\n\nPick-1 is no longer sold as of 2025-12-31. Existing customers continue to receive support, spare parts and OTA firmware updates until **2028-12-31**.",
+        "Acme Pick-2 Hardware Overview > Key specifications\n\nAttribute | Pick-2\n\nPayload | 25 kg\n\nBattery runtime | 8 hours\n\nFast charge | 80% in 45 minutes\n\nMaximum speed | 1.8 m/s\n\nPerception | Lidar plus 2 depth cameras"
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2068,
+      "output_tokens": 89,
+      "cost_usd": null,
+      "retrieval_ms": 8022.3,
+      "llm_ms": 5180.9,
+      "total_ms": 13211.0,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "compare",
+          "comparative_than"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "newer Pick robot payload capacity",
+          "Pick-1 payload capacity"
+        ],
+        "planner_tokens": 236,
+        "planner_error": null,
+        "plan_ms": 7250.0
+      }
+    },
+    {
+      "id": "g120",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Fleet anchor day in office - remote policy vs team charter?",
+      "gold_answer": "Tuesday; both agree, no conflict.",
+      "answer": "The Fleet team's office anchor day is Tuesday, which is specified as Tuesday in both the employee handbook, remote work policy, and the fleet team charter [1][2][3]. There is no conflict between the remote policy and the team charter regarding this anchor day.",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.6666666666666666,
+      "cited_docs": [
+        "employee-handbook",
+        "remote-work-policy-v2",
+        "fleet-team-charter"
+      ],
+      "cited_excerpts": [
+        "Acme Robotics Employee Handbook > 5. Where you work: remote and hybrid > The rules in brief\n\nEmployees may work remotely up to 3 days per week by default.\n\nFully-remote roles are allowed with VP approval.\n\nEach team has one anchor day when everyone is expected in the office. The Fleet team's anchor day is Tuesday and the Firmware team's anchor day is Wednesday.\n\nCore hours (11:00-16:00 IST) apply on office days and remote days alike.",
+        "Remote Work Policy (v2) > FAQ\n\nTeam | Anchor day\nFleet team | Tuesday\nFirmware | Wednesday",
+        "Fleet Team Charter > Ways of working\n\n\u00b7 Trunk-based development; PRs reviewed within one business day (see branching-and-code-review).\n\n\u00b7 Weekly planning on Tuesday, our office anchor day, with a Friday demo.\n\n\u00b7 Deploys via the standard pipeline; we follow the quarter-end freeze.\n\n\u00b7 Decisions of lasting importance are written as ADRs (for example ADR-007 and ADR-012)."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": false,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1908,
+      "output_tokens": 115,
+      "cost_usd": null,
+      "retrieval_ms": 2006.5,
+      "llm_ms": 935.1,
+      "total_ms": 2951.0,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Fleet anchor day in office remote policy",
+          "Fleet anchor day in office team charter"
+        ],
+        "planner_tokens": 241,
+        "planner_error": null,
+        "plan_ms": 878.8
+      }
+    },
+    {
+      "id": "g121",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "At what latency do we scale out compared to the formal SLO for the robots API?",
+      "gold_answer": "SLO is p95 300 ms for /v1/robots/*; the runbook says scale out when p95 > 250 ms for 10 minutes.",
+      "answer": "We scale out when the p95 latency exceeds 250 ms for 10 minutes [2]. In comparison, the formal SLO target for the p95 latency of the /v1/robots/* endpoints is 300 ms [1][3][4].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.75,
+      "cited_docs": [
+        "fleet-team-charter",
+        "fleet-api",
+        "fleet-api",
+        "slo-and-error-budget"
+      ],
+      "cited_excerpts": [
+        "Fleet Team Charter > Service levels\n\nWe commit to the Acme Fleet API objectives: 99.9% monthly availability and a p95 latency of 300 ms for /v1/robots/*. When the error budget drops below 25% remaining we freeze feature work in favour of reliability; see slo-and-error-budget.",
+        "Runbook: Fleet API > Alerts\n\nAlert | Action\n\np95 latency > 250 ms for 10 min | Scale out, then investigate\n\n5xx rate > 1% for 5 min | Page on-call; auto rollback may already have started\n\nError budget < 25% remaining | Notify Engineering Manager; feature freeze applies\n\nScaling rule: scale out when p95 > 250 ms for 10 minutes (SLO is 300 ms). Add tasks through the ECS service desired count in steps of two and watch the dashboard for ten minutes before adding more.",
+        "Runbook: Fleet API > Purpose\n\nThe Fleet API is the main customer-facing backend written in Python 3.12 and FastAPI. It serves /v1/robots/*, zones, tasks and dashboard data from PostgreSQL and Redis, and runs on ECS Fargate. The availability SLO is 99.9 % monthly and the p95 latency target for /v1/robots/* is 300 ms.",
+        "SLOs and Error Budget Policy (Acme Fleet API) > Objectives\n\nSLO | Target\n\nAvailability | 99.9% per calendar month\n\nLatency | p95 of 300 ms for /v1/robots/* endpoints\n\nAvailability is measured as the proportion of successful requests (non-5xx) over total requests at the load balancer, excluding scheduled maintenance announced 7 days ahead. A 99.9% target allows roughly 43 minutes of downtime per 30-day month."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2026,
+      "output_tokens": 117,
+      "cost_usd": null,
+      "retrieval_ms": 3021.0,
+      "llm_ms": 2408.5,
+      "total_ms": 5439.4,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "scale out latency robots API",
+          "formal SLO robots API"
+        ],
+        "planner_tokens": 236,
+        "planner_error": null,
+        "plan_ms": 2382.8
+      }
+    },
+    {
+      "id": "g122",
+      "type": "direct",
+      "tenant": "acme",
+      "role": "member",
+      "question": "How long does a new joiner stay on probation and when are the check-ins?",
+      "gold_answer": "Probation is 6 months, with reviews at month 3 and month 6.",
+      "answer": "New joiners serve a probation period of 6 months [1][3]. Formal check-ins and reviews take place at month 3 and month 6 [3][6].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.6666666666666666,
+      "cited_docs": [
+        "probation-and-notice",
+        "employee-handbook",
+        "probation-and-notice"
+      ],
+      "cited_excerpts": [
+        "Probation and Notice Period Policy > Probation\n\nAll new employees serve a probation period of 6 months from the date of joining.",
+        "Acme Robotics Employee Handbook > 3. Joining Acme: onboarding and probation > Probation\n\nThe probation period is 6 months.\n\nThere are two formal reviews: one at month 3 and one at month 6. At each review your manager gives written feedback on what is going well and what to improve.\n\nAt the month 6 review, the outcome is either confirmation, an extension agreed with HR, or in rare cases termination.\n\nLeave accrues at the usual rate during probation; take leave in the first three months only after discussing it with your manager.\n\nThe notice period during probation is 2 weeks, for both you and the company.",
+        "Probation and Notice Period Policy > Probation > Reviews\n\nMonth 3 review: a structured check-in between the employee, the manager and an HR partner. It covers onboarding progress, early goals and feedback.\n\nMonth 6 review: the confirmation review. The manager recommends confirmation, extension or termination, and HR issues the confirmation letter.\n\nManagers should document goals in the first week and share written feedback before each review. Employees are encouraged to ask for feedback more often."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1903,
+      "output_tokens": 116,
+      "cost_usd": null,
+      "retrieval_ms": 8637.6,
+      "llm_ms": 2013.0,
+      "total_ms": 10658.1,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "new joiner probation period length",
+          "new joiner probation check-in schedule"
+        ],
+        "planner_tokens": 242,
+        "planner_error": null,
+        "plan_ms": 7542.7
+      }
+    },
+    {
+      "id": "g123",
+      "type": "direct",
+      "tenant": "acme",
+      "role": "member",
+      "question": "What's the price per robot on the Growth plan and how many robots can it cover?",
+      "gold_answer": "Growth covers up to 100 robots at \u20b932,000 per robot per year.",
+      "answer": "On the Growth plan, the price is \u20b932,000 per robot per year and it can cover up to 100 robots [1][2][3][5].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.5,
+      "cited_docs": [
+        "fleet-plans-and-pricing",
+        "fleet-plans-and-pricing",
+        "fleet-plans-one-pager",
+        "customer-faq"
+      ],
+      "cited_excerpts": [
+        "Acme Fleet Plans and Pricing > Examples\n\n- A site with 8 robots on Starter: 8 x \u20b940,000 = \u20b93,20,000 per year.\n- A site with 50 robots on Growth: 50 x \u20b932,000 = \u20b916,00,000 per year.\n- A customer with 150 robots needs an Enterprise agreement, since Growth is capped at 100 robots.",
+        "Acme Fleet Plans and Pricing > Plans\n\n| Plan | Robots | Price |\n|---|---|---|\n| **Starter** | Up to **10** robots | **\u20b940,000 per robot per year** |\n| **Growth** | Up to **100** robots | **\u20b932,000 per robot per year** |\n| **Enterprise** | **Unlimited** | **Custom** pricing |\n\nPrices are per robot per year, billed annually in advance, and exclude GST.",
+        "Acme Fleet Plans: One-Pager\n\nOwner: Neha Bhatt\nLast updated: 2026-04-10\n\n| Plan | Robots | Price per robot per year |\n|---|---|---|\n| Starter | Up to 10 | \u20b940,000 |\n| Growth | Up to 100 | \u20b932,000 |\n| Enterprise | Unlimited | Custom |",
+        "Acme Fleet Customer FAQ (Support Reference) > Plans and billing\n\n**What are the plans?**\nStarter (up to 10 robots), Growth (up to 100) and Enterprise (unlimited). Pricing details are in fleet-plans-and-pricing; quote only from that document.\n\n**How quickly will support respond?**\nIt depends on the plan; see support-slas. Enterprise customers receive a 1-hour response, 24x7, for Sev1 issues."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1988,
+      "output_tokens": 122,
+      "cost_usd": null,
+      "retrieval_ms": 1678.3,
+      "llm_ms": 1665.4,
+      "total_ms": 3351.7,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Growth plan price per robot",
+          "Growth plan robot limit"
+        ],
+        "planner_tokens": 243,
+        "planner_error": null,
+        "plan_ms": 718.3
+      }
+    },
+    {
+      "id": "g125",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Do robots themselves send telemetry, and how often?",
+      "gold_answer": "Firmware publishes telemetry (firmware-release-process, which does not give the interval); robots send it every 5 seconds over MQTT (telemetry-pipeline).",
+      "answer": "Yes, robots send telemetry continuously [5], specifically publishing it every 5 seconds over MQTT to the Fleet ingest service [4].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.5,
+      "cited_docs": [
+        "telemetry-pipeline",
+        "adr-012-kafka"
+      ],
+      "cited_excerpts": [
+        "Robot Telemetry Pipeline > Data flow\n\n\u00b7 Robots publish telemetry every 5 seconds over MQTT to the Fleet ingest service.\n\n\u00b7 The ingest service validates and authenticates messages (per-robot certificates), enriches them with robot and site metadata, and batches them.\n\n\u00b7 The ingest service writes to the Kafka topic fleet.telemetry.v2 on Amazon MSK.\n\n\u00b7 Consumers read from Kafka: the time-series writer, the alerting service, the battery-health model and the dashboards API.\n\nRobot --MQTT (every 5 s)--> Ingest service --> Kafka: fleet.telemetry.v2 --> consumers",
+        "ADR-012: Kafka for Telemetry Streaming > Context\n\nRobots send telemetry continuously to Acme Fleet, and many services want to consume it: dashboards, alerting, battery forecasting and analytics. We needed a message broker between the ingest service and its consumers. Two options were evaluated: Apache Kafka (via Amazon MSK) and RabbitMQ.\n\nThe system must support:\n\n\u00b7 Very high throughput: about 200,000 messages per second at peak\n\n\u00b7 Multiple independent consumers of the same stream\n\n\u00b7 Replay of past data for backfills and new consumers\n\n\u00b7 Ordering per robot"
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2056,
+      "output_tokens": 81,
+      "cost_usd": null,
+      "retrieval_ms": 1487.2,
+      "llm_ms": 1005.0,
+      "total_ms": 2499.5,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "do robots themselves send telemetry",
+          "how often do robots send telemetry"
+        ],
+        "planner_tokens": 231,
+        "planner_error": null,
+        "plan_ms": 872.0
+      }
+    },
+    {
+      "id": "g126",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "how long can robots go offline and at what rate do they emit data when online?",
+      "gold_answer": "Robots work/buffer offline up to 4 hours then sync; online they send telemetry every 5 seconds.",
+      "answer": "Robots can work offline for up to 4 hours before sync becomes necessary [1][3]. When online, robots publish telemetry every 5 seconds [5].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "telemetry-pipeline",
+        "customer-faq",
+        "telemetry-pipeline"
+      ],
+      "cited_excerpts": [
+        "Robot Telemetry Pipeline > Offline behaviour\n\nRobots buffer telemetry locally if they lose connectivity and send it in order once reconnected. Customers can expect robots to work offline for up to 4 hours before sync becomes necessary, per the customer FAQ.",
+        "Acme Fleet Customer FAQ (Support Reference) > Robot behaviour\n\n**What happens if the robots lose their connection?**\n**Robots keep working offline for up to 4 hours**, then must sync with Acme Fleet. After reconnecting, buffered data is uploaded in order and tasks are reconciled.\n\n**How are robots updated?**\nFirmware updates are delivered over the air through Acme Beam and are included in every plan. Updates are rolled out in stages to reduce risk.\n\n**Which robots does Acme Fleet manage?**\nAcme Pick-1 and Acme Pick-2. For specifications, see the product sheets and pick1-vs-pick2.",
+        "Robot Telemetry Pipeline > Data flow\n\n\u00b7 Robots publish telemetry every 5 seconds over MQTT to the Fleet ingest service.\n\n\u00b7 The ingest service validates and authenticates messages (per-robot certificates), enriches them with robot and site metadata, and batches them.\n\n\u00b7 The ingest service writes to the Kafka topic fleet.telemetry.v2 on Amazon MSK.\n\n\u00b7 Consumers read from Kafka: the time-series writer, the alerting service, the battery-health model and the dashboards API.\n\nRobot --MQTT (every 5 s)--> Ingest service --> Kafka: fleet.telemetry.v2 --> consumers"
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2128,
+      "output_tokens": 95,
+      "cost_usd": null,
+      "retrieval_ms": 6363.3,
+      "llm_ms": 6790.3,
+      "total_ms": 13161.9,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "robot offline duration limit",
+          "robot data emission rate when online"
+        ],
+        "planner_tokens": 242,
+        "planner_error": null,
+        "plan_ms": 5588.8
+      }
+    },
+    {
+      "id": "g127",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "What laptop does an engineer get and how is it managed?",
+      "gold_answer": "MacBook Pro 14\" issued day 1; managed via Kandji MDM with mandatory FileVault.",
+      "answer": "An engineer receives a MacBook Pro 14\" issued on day 1 [3][4][6]. The laptop is managed through Kandji MDM with FileVault disk encryption mandatory [5], and standard tooling is pushed automatically while admin rights are not granted by default [1].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.6,
+      "cited_docs": [
+        "laptop-and-mdm",
+        "laptop-and-mdm",
+        "onboarding-checklist",
+        "employee-handbook",
+        "employee-handbook"
+      ],
+      "cited_excerpts": [
+        "Laptop and Device Management > Software\n\n- Standard tooling (Slack, 1Password, WireGuard, browser, Docker Desktop for engineers) is pushed automatically.\n- Other software requires approval; see software-approval.\n- Admin rights are not granted by default. Engineers can use a self-service app to elevate permissions temporarily.",
+        "Laptop and Device Management > Hardware\n\n- **Engineers:** MacBook Pro 14\"\n- **Other roles:** MacBook Air\n- Laptops are refreshed roughly every four years, or earlier if the device fails.",
+        "IT Onboarding Checklist > Equipment\n\n| Role | Laptop issued on day 1 |\n|---|---|\n| Engineers | **MacBook Pro 14\"** |\n| All other roles | **MacBook Air** |\n\nLaptops are enrolled in Kandji MDM before handover, with FileVault turned on. Accessories (monitor, keyboard, headset) are available on request from the IT desk.",
+        "Acme Robotics Employee Handbook > 13. IT and security essentials for everyone > Devices\n\nYour laptop is managed through our MDM, Kandji, and FileVault disk encryption is mandatory.\n\nReport a lost or stolen device immediately in #security.\n\nDo not install software that processes customer data without a security review; raise an IT-SECREV ticket (service level 10 business days).",
+        "Acme Robotics Employee Handbook > 3. Joining Acme: onboarding and probation > Your first days\n\nA laptop is issued on day 1: a MacBook Pro 14\" for engineers and a MacBook Air for all other roles.\n\nYour Okta account is created through the IT ticket IT-ONBOARD. You must enable two-factor authentication within 48 hours of the account being created.\n\nYou install 1Password, join the relevant Slack channels and complete the security awareness module.\n\nYou meet your manager, your buddy and the People team. A short orientation covers this handbook, safety on the floor where relevant and how to raise issues."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2026,
+      "output_tokens": 119,
+      "cost_usd": null,
+      "retrieval_ms": 3357.8,
+      "llm_ms": 11072.4,
+      "total_ms": 14437.0,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "engineer laptop",
+          "laptop management"
+        ],
+        "planner_tokens": 231,
+        "planner_error": null,
+        "plan_ms": 2745.0
+      }
+    },
+    {
+      "id": "g129",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "the Feb cert outage was a Sev1 - how soon was the post-mortem due?",
+      "gold_answer": "INC-2026-003 was Sev1, and Sev1 post-mortems are due within 5 business days.",
+      "answer": "A post-mortem for a Sev1 incident is due within 5 business days [1][2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.5,
+      "cited_docs": [
+        "postmortem-template",
+        "incident-response-runbook"
+      ],
+      "cited_excerpts": [
+        "Postmortem Template > When to write one\n\nWrite a postmortem after every Sev1 incident, within 5 business days (see the incident-response-runbook), and for any Sev2 incident that affected customers or exposed a significant gap. Postmortems are blameless: we focus on systems and processes, not individuals.",
+        "Incident Response Runbook > Sev1 procedure\n\n1. **Page on-call** through PagerDuty within 5 minutes of detection.\n2. Create a war-room Slack channel named **`#inc-<date>`** (for example `#inc-2026-04-02`).\n3. Assign roles: incident commander, communications lead and scribe.\n4. **Post a status update every 30 minutes** in the war room until resolved.\n5. Mitigate first (rollback, scale up, failover), then investigate.\n6. When stable, announce resolution and keep the channel open for follow-ups.\n7. **Hold a post-mortem within 5 business days**, using the template in the engineering docs."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2264,
+      "output_tokens": 71,
+      "cost_usd": null,
+      "retrieval_ms": 2792.5,
+      "llm_ms": 1062.5,
+      "total_ms": 3865.5,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "dash_question"
+        ],
+        "reranked": true,
+        "search_queries": [],
+        "planner_tokens": 234,
+        "planner_error": null,
+        "plan_ms": 2538.3
+      }
+    },
+    {
+      "id": "g130",
+      "type": "direct",
+      "tenant": "acme",
+      "role": "member",
+      "question": "how long was the outage in Feb when the cert expired on ingest, and how did we prevent a repeat?",
+      "gold_answer": "INC-2026-003 (2026-02-11) was a Sev1 lasting 42 minutes caused by an expired TLS cert on ingest.acme-robotics.internal; the action was cert-manager auto-renewal.",
+      "answer": "The outage caused by the expired TLS certificate on the ingest endpoint lasted for 42 minutes [1][3]. To prevent a repeat, action items included adopting cert-manager auto-renewal for internal endpoints, adding an alert for certificates expiring within 21 days, and inventorying all certificates and owners [2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "INC-2026-003",
+        "INC-2026-003",
+        "INC-2026-003"
+      ],
+      "cited_excerpts": [
+        "INC-2026-003: Expired TLS certificate on the ingest endpoint > Summary\n\nRobots could not connect to the ingest service for 42 minutes on 2026-02-11 because the TLS certificate had expired.",
+        "INC-2026-003: Expired TLS certificate on the ingest endpoint > Action items\n\nAction | Owner | Due\n\nAdopt cert-manager auto-renewal for all internal endpoints | Sana Qureshi | 2026-03-06\n\nAdd alert for certificates expiring within 21 days | Arjun Mehta | 2026-02-27\n\nInventory all certificates and owners | Arjun Mehta | 2026-03-13",
+        "INC-2026-003: Expired TLS certificate on the ingest endpoint\n\nOwner: Sana Qureshi Last updated: 2026-02-11\n\nField | Value\n\nDate | 2026-02-11\n\nSeverity | Sev1\n\nDuration | 42 minutes\n\nPostmortem author | Sana Qureshi"
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2053,
+      "output_tokens": 147,
+      "cost_usd": null,
+      "retrieval_ms": 1873.7,
+      "llm_ms": 3337.3,
+      "total_ms": 5220.9,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Feb outage duration cert expired on ingest",
+          "how we prevented a repeat of the Feb cert expiration outage"
+        ],
+        "planner_tokens": 250,
+        "planner_error": null,
+        "plan_ms": 1013.1
+      }
+    },
+    {
+      "id": "g131",
+      "type": "direct",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Which tool manages company laptops and is disk encryption required?",
+      "gold_answer": "MDM is Kandji and FileVault disk encryption is mandatory.",
+      "answer": "Company laptops are managed through the MDM system, Kandji [1][4][8]. FileVault disk encryption is mandatory on every laptop [1][3][8].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.5,
+      "cited_docs": [
+        "employee-handbook",
+        "laptop-and-mdm",
+        "laptop-and-mdm",
+        "onboarding-checklist"
+      ],
+      "cited_excerpts": [
+        "Acme Robotics Employee Handbook > 13. IT and security essentials for everyone > Devices\n\nYour laptop is managed through our MDM, Kandji, and FileVault disk encryption is mandatory.\n\nReport a lost or stolen device immediately in #security.\n\nDo not install software that processes customer data without a security review; raise an IT-SECREV ticket (service level 10 business days).",
+        "Laptop and Device Management > Encryption\n\n**FileVault full-disk encryption is mandatory** on every laptop. Devices without FileVault are marked non-compliant and lose access to Okta-protected apps. The recovery key is escrowed in the MDM system, not held by the user.",
+        "Laptop and Device Management > Returning devices\n\nOn leaving the company, return the laptop on or before your last working day. IT wipes it and removes it from Kandji.",
+        "IT Onboarding Checklist > Equipment\n\n| Role | Laptop issued on day 1 |\n|---|---|\n| Engineers | **MacBook Pro 14\"** |\n| All other roles | **MacBook Air** |\n\nLaptops are enrolled in Kandji MDM before handover, with FileVault turned on. Accessories (monitor, keyboard, headset) are available on request from the IT desk."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1786,
+      "output_tokens": 92,
+      "cost_usd": null,
+      "retrieval_ms": 1377.1,
+      "llm_ms": 5376.4,
+      "total_ms": 6761.3,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "tool manages company laptops",
+          "disk encryption required"
+        ],
+        "planner_tokens": 228,
+        "planner_error": null,
+        "plan_ms": 714.4
+      }
+    },
+    {
+      "id": "g132",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "What's the on-call allowance and rotation size - handbook v2 vs charter?",
+      "gold_answer": "\u20b98,000 per week with 6 engineers; both documents agree on these (their only disagreement is the handover time).",
+      "answer": "Both the Fleet Team Charter and On-Call Handbook v2 state that the on-call allowance is \u00b78,000 per week and the rotation consists of 6 engineers [1][2][5].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "fleet-team-charter",
+        "oncall-handbook-v2",
+        "oncall-handbook-v2"
+      ],
+      "cited_excerpts": [
+        "Fleet Team Charter > On-call\n\nThe team operates a weekly rotation with 6 engineers. The on-call handover is on Monday at 09:30 IST, led by the outgoing engineer. The on-call allowance is \u00b78,000 per week. The detail of expectations is in the on-call handbook.",
+        "On-Call Handbook > Allowance\n\nEngineers on the primary rotation receive an on-call allowance of \u00b78,000 per week. It is paid with payroll in the following month.",
+        "On-Call Handbook > Rotation\n\n\u00b7 The rotation is weekly and consists of 6 engineers from the Fleet team.\n\n\u00b7 There is one primary on-call engineer at a time, and a secondary who acts as backup.\n\n\u00b7 The schedule is maintained in PagerDuty and shared in #fleet-oncall."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": false,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1803,
+      "output_tokens": 115,
+      "cost_usd": null,
+      "retrieval_ms": 8102.8,
+      "llm_ms": 7039.5,
+      "total_ms": 15151.3,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "handbook v2 on-call allowance and rotation size",
+          "charter on-call allowance and rotation size"
+        ],
+        "planner_tokens": 248,
+        "planner_error": null,
+        "plan_ms": 7549.4
+      }
+    },
+    {
+      "id": "g134",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "compare how the firmware OTA rollout and backend deploy ramp up traffic",
+      "gold_answer": "Firmware OTA goes in waves of 1% -> 10% -> 100%, each at least 24 h; backend deploys use a 10% canary for 15 minutes with auto rollback on 5xx > 1%.",
+      "answer": "Firmware OTA rollouts proceed in three waves (1%, 10%, and 100%), with each wave lasting at least 24 hours [1][4]. In contrast, backend deployments use a canary release that receives 10% of traffic for 15 minutes before rolling out fully to 100% if the canary passes [5].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.6666666666666666,
+      "cited_docs": [
+        "ota-beam-service",
+        "firmware-release-process",
+        "deployment-pipeline"
+      ],
+      "cited_excerpts": [
+        "Runbook: OTA Beam Service > Purpose\n\nAcme Beam delivers signed over-the-air firmware updates to robots. It stores release artefacts, tracks rollout waves and exposes state to the Fleet backend. Rollouts proceed in waves of 1 %, 10 % and 100 %, each lasting at least 24 hours, and are rolled back automatically if the battery-fault rate exceeds 0.5 %.",
+        "Firmware Release Process > OTA rollout waves\n\nBeam rolls out in three waves:\n\nWave | Share of fleet | Minimum duration\n\n1 | 1% | at least 24 hours\n\n2 | 10% | at least 24 hours\n\n3 | 100% | rest of fleet\n\nEach wave must run at least 24 hours before promotion, and promotion is a manual decision by the release manager after reviewing health dashboards.",
+        "Deployment Pipeline (Fleet Backend) > Pipeline stages\n\n\u00b7 Merge to main (squash merge after review).\n\n\u00b7 Build and test: GitHub Actions runs linting, unit and integration tests, and builds a container image tagged with the commit SHA.\n\n\u00b7 Push the image to the container registry (ECR).\n\n\u00b7 Database migrations run as a pre-deploy task; they must be backwards compatible with the previous release.\n\n\u00b7 Canary release: the new version receives 10% of traffic for 15 minutes while the previous version serves the rest.\n\n\u00b7 Automatic rollback: if the 5xx error rate exceeds 1% during the canary, the deployment is rolled back automatically.\n\n\u00b7 Full rollout to 100% if the canary passes.\n\n\u00b7 A Slack notification is posted in #deploys with the result."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1974,
+      "output_tokens": 153,
+      "cost_usd": null,
+      "retrieval_ms": 9043.1,
+      "llm_ms": 7650.8,
+      "total_ms": 16703.2,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "firmware OTA rollout traffic ramp up",
+          "backend deploy traffic ramp up"
+        ],
+        "planner_tokens": 234,
+        "planner_error": null,
+        "plan_ms": 8400.5
+      }
+    },
+    {
+      "id": "g135",
+      "type": "direct",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Sev1 declared - how fast must on-call be paged and how often do we post updates?",
+      "gold_answer": "Page on-call via PagerDuty within 5 minutes and post a status update every 30 minutes (war room #inc-<date>).",
+      "answer": "For Sev1 incidents, the on-call engineer must respond/answer within 5 minutes [1][6], and updates must be posted every 30 minutes [1][4][5][6].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 0.0,
+      "citation_precision": 0.0,
+      "cited_docs": [
+        "kafka-msk",
+        "INC-2026-010",
+        "INC-2026-003",
+        "oncall-handbook-v2"
+      ],
+      "cited_excerpts": [
+        "Runbook: Kafka on MSK > Escalation\n\n\u00b7 Primary on-call engineer, paged through PagerDuty.\n\n\u00b7 Secondary on-call engineer.\n\n\u00b7 Engineering Manager, Fleet platform (Sana Qureshi).\n\n\u00b7 CTO (Rohan Deshpande) for Sev1 incidents that need executive involvement.\n\nSev1 means production is down or there is a data breach; the on-call engineer must respond within 5 minutes and post updates every 30 minutes in the war room channel. Sev2 is degraded service with a 4-hour response, and Sev3 is minor with a next-business-day response. Follow the incident-response-runbook for the full process.",
+        "INC-2026-010: Firmware wave rolled back on battery faults > Detection and response\n\nThe incident was first noticed at 10:00 IST, and the first responder acknowledged it within minutes. Sev1 incidents follow the incident-response-runbook: a war room channel is opened, the on-call engineer pages the Engineering Manager if needed and status updates are posted every 30 minutes. Support was kept informed throughout so that customer-facing replies were consistent.",
+        "INC-2026-003: Expired TLS certificate on the ingest endpoint > Detection and response\n\nThe incident was first noticed at 06:48 IST, and the first responder acknowledged it within minutes. Sev1 incidents follow the incident-response-runbook: a war room channel is opened, the on-call engineer pages the Engineering Manager if needed and status updates are posted every 30 minutes. Support was kept informed throughout so that customer-facing replies were consistent.",
+        "On-Call Handbook > Responsibilities\n\n\u00b7 Acknowledge pages promptly and follow the incident-response-runbook. Sev1 pages must be answered within 5 minutes.\n\n\u00b7 Keep your laptop and phone with you, with the VPN configured.\n\n\u00b7 Triage alerts, mitigate customer impact, and escalate to the Engineering Manager or CTO when needed.\n\n\u00b7 Update the incident channel every 30 minutes during Sev1.\n\n\u00b7 Write or contribute to the postmortem after Sev1 incidents."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2251,
+      "output_tokens": 106,
+      "cost_usd": null,
+      "retrieval_ms": 1179.5,
+      "llm_ms": 6259.5,
+      "total_ms": 7449.7,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question",
+          "dash_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Sev1 declared on-call page time SLA",
+          "Sev1 incident update frequency"
+        ],
+        "planner_tokens": 250,
+        "planner_error": null,
+        "plan_ms": 449.7
+      }
+    },
+    {
+      "id": "g136",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Starter plan price per robot - one pager vs the pricing page?",
+      "gold_answer": "\u20b940,000 per robot per year; both documents agree, no conflict.",
+      "answer": "Both the fleet plans one-pager and the pricing page state the Starter plan price is \u20b940,000 per robot per year [1][2].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "fleet-plans-one-pager",
+        "fleet-plans-and-pricing"
+      ],
+      "cited_excerpts": [
+        "Acme Fleet Plans: One-Pager\n\nOwner: Neha Bhatt\nLast updated: 2026-04-10\n\n| Plan | Robots | Price per robot per year |\n|---|---|---|\n| Starter | Up to 10 | \u20b940,000 |\n| Growth | Up to 100 | \u20b932,000 |\n| Enterprise | Unlimited | Custom |",
+        "Acme Fleet Plans and Pricing > Plans\n\n| Plan | Robots | Price |\n|---|---|---|\n| **Starter** | Up to **10** robots | **\u20b940,000 per robot per year** |\n| **Growth** | Up to **100** robots | **\u20b932,000 per robot per year** |\n| **Enterprise** | **Unlimited** | **Custom** pricing |\n\nPrices are per robot per year, billed annually in advance, and exclude GST."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": false,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1981,
+      "output_tokens": 108,
+      "cost_usd": null,
+      "retrieval_ms": 10355.1,
+      "llm_ms": 605.4,
+      "total_ms": 10968.3,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "compare"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Starter plan price per robot one pager",
+          "Starter plan price per robot pricing page"
+        ],
+        "planner_tokens": 242,
+        "planner_error": null,
+        "plan_ms": 9152.9
+      }
+    },
+    {
+      "id": "g140",
+      "type": "multi_hop",
+      "tenant": "acme",
+      "role": "member",
+      "question": "What is the firmware rollback trigger and did it ever actually fire in 2026?",
+      "gold_answer": "Rollback triggers if the battery-fault rate exceeds 0.5%. It fired in INC-2026-010 (2026-06-03, Sev1, 18 minutes) when the 1% wave showed a 0.7% battery-fault rate.",
+      "answer": "The firmware rollback trigger occurs if the battery-fault rate exceeds 0.5% in the current wave, with other triggers including boot-loop detection, a spike in watchdog resets, or a critical safety finding [2]. Yes, it actually fired in 2026 on June 3 when a firmware wave produced false battery fault readings reaching 0.7%, triggering an automated rollback [1][3][4].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "INC-2026-010",
+        "firmware-release-process",
+        "INC-2026-010",
+        "INC-2026-010"
+      ],
+      "cited_excerpts": [
+        "INC-2026-010: Firmware wave rolled back on battery faults > Root cause\n\nA bad firmware wave: a change in battery-gauge calibration produced false fault readings on one battery pack variant, pushing the battery-fault rate to 0.7 % (> 0.5 % threshold) and triggering the rollback rule as designed.",
+        "Firmware Release Process > Rollback criteria\n\nRoll back if the battery-fault rate exceeds 0.5% in the current wave. Other triggers include\n\nboot-loop detection, a spike in watchdog resets or a critical safety finding. Rollback re-installs the previous signed version and is announced in #firmware.",
+        "INC-2026-010: Firmware wave rolled back on battery faults > Summary\n\nA firmware OTA rollout was rolled back at the 1 % wave on 2026-06-03 after battery faults exceeded the threshold.",
+        "INC-2026-010: Firmware wave rolled back on battery faults > Timeline\n\nAll times IST on 2026-06-03.\n\n\u00b7 10:00: Firmware wave at 1 % of robots begins.\n\n\u00b7 10:40: Battery-fault rate climbs to 0.7 %, above the 0.5 % rollback threshold.\n\n\u00b7 10:42: Automated rollback triggered; on-call paged.\n\n\u00b7 10:44: War room #inc-2026-06-03 opened.\n\n\u00b7 10:55: Affected robots confirmed back on the previous version.\n\n\u00b7 11:00: Incident closed."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2290,
+      "output_tokens": 149,
+      "cost_usd": null,
+      "retrieval_ms": 1227.7,
+      "llm_ms": 1529.2,
+      "total_ms": 2766.0,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": 1.0,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "firmware rollback trigger",
+          "firmware rollback trigger 2026"
+        ],
+        "planner_tokens": 242,
+        "planner_error": null,
+        "plan_ms": 715.9
+      }
+    },
+    {
+      "id": "g143",
+      "type": "temporal",
+      "tenant": "acme",
+      "role": "member",
+      "question": "since when does the current password policy apply and what did it replace?",
+      "gold_answer": "Effective 2025-10-01, superseding password-and-mfa-policy-v1 (2023-07-01).",
+      "answer": "The current password policy (Password and MFA Policy v2) took effect on 2025-10-01 and supersedes password-and-mfa-policy-v1 from 2023-07-01 [2][4][5].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "password-and-mfa-policy-v2",
+        "password-and-mfa-policy-v1",
+        "password-and-mfa-policy-v1"
+      ],
+      "cited_excerpts": [
+        "Password and MFA Policy\n\nOwner: Arjun Mehta\nLast updated: 2026-01-28\nEffective: 2025-10-01\nSupersedes password-and-mfa-policy-v1 (2023-07-01)",
+        "Password and MFA Policy > FAQ\n\n**What happens when my password expires?**\nOkta asks you to set a new one at next sign-in. If you are locked out, raise a ticket in the `IT` Jira project.\n\n**Can I reuse an old password after a year?**\nYes, as long as it is not among your last five.\n\n**Who do I tell about a suspected compromise?**\nArjun Mehta or the IT helpdesk.",
+        "Password and MFA Policy\n\nOwner: Arjun Mehta\nLast updated: 2023-06-22\nEffective: 2023-07-01"
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2013,
+      "output_tokens": 133,
+      "cost_usd": null,
+      "retrieval_ms": 2500.6,
+      "llm_ms": 1105.0,
+      "total_ms": 3613.9,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "current password policy effective date",
+          "password policy replacement history"
+        ],
+        "planner_tokens": 233,
+        "planner_error": null,
+        "plan_ms": 1914.9
+      }
+    },
+    {
+      "id": "g146",
+      "type": "direct",
+      "tenant": "acme",
+      "role": "member",
+      "question": "who has to approve my access to the production database and for how long does it last?",
+      "gold_answer": "Production DB access needs CTO approval and is time-boxed to 24 hours.",
+      "answer": "Your access to the production database requires approval from the CTO [1][2][4] (Rohan Deshpande) [1]. It is time-boxed to 24 hours and then revoked automatically [1][2][4].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 0.3333333333333333,
+      "cited_docs": [
+        "access-request-process",
+        "employee-handbook",
+        "postgres-rds"
+      ],
+      "cited_excerpts": [
+        "Access Request Process > Production database access\n\nAccess to production databases is more tightly controlled:\n- It requires **approval from the CTO** (Rohan Deshpande).\n- Access is **time-boxed to 24 hours** and then revoked automatically.\n- You need to cite a ticket (for example a `FLEET` incident ticket) and describe the queries you plan to run.\n- Sessions are logged. Use read-only roles unless a write is explicitly approved.",
+        "Acme Robotics Employee Handbook > 13. IT and security essentials for everyone > Access requests\n\nRaise access requests in the Jira IT project. The approver is the owner of the resource. Production database access needs CTO approval and is limited to 24 hours.",
+        "Runbook: PostgreSQL on RDS > Alerts\n\nAlert | Action\n\nCPU > 80% for 15 min | Page on-call\n\nFree storage < 20% | Ticket; expand storage\n\nReplica lag > 60 s for 10 min | Page on-call\n\nRecovery: point-in-time recovery window is 35 days (automated snapshots). Restore into a new instance, validate, then repoint the application; never restore over the live instance. Production database access needs CTO approval and is time-boxed to 24 hours."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [],
+      "conflict_flagged": false,
+      "dropped_conflicts": 0,
+      "expect_conflict": null,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 1881,
+      "output_tokens": 99,
+      "cost_usd": null,
+      "retrieval_ms": 6329.5,
+      "llm_ms": 1273.3,
+      "total_ms": 7610.6,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "and_question"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "production database access approval",
+          "production database access duration"
+        ],
+        "planner_tokens": 236,
+        "planner_error": null,
+        "plan_ms": 5656.6
+      }
+    },
+    {
+      "id": "g148",
+      "type": "conflicting",
+      "tenant": "acme",
+      "role": "member",
+      "question": "Do the Fleet docs agree on handover timing? Which time should I use today?",
+      "gold_answer": "The documents conflict: the on-call handbook (v2, March 2026) says handover is Monday 10:00 IST while the fleet team charter (March 2026) says Monday 09:30 IST. The 2026-06-29 meeting note resolves it: handover is Monday 09:30 IST from 2026-07-06.",
+      "answer": "The Fleet docs initially disagreed on handover timing, stating Monday at 10:00 IST in the On-Call Handbook [1] and Monday at 09:30 IST in the Fleet Team Charter [3]. However, the Fleet Weekly Sync on 2026-06-29 recorded a decision to move the handover to Monday at 09:30 IST starting 2026-07-06 [2], which matches the time in the charter [3]. Today (2026-12-10), you should use Monday at 09:30 IST [2][3].",
+      "abstained": false,
+      "abstain_reason": null,
+      "must_abstain": false,
+      "abstain_correct": true,
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "cited_docs": [
+        "oncall-handbook-v2",
+        "fleet-weekly-2026-06-29",
+        "fleet-team-charter"
+      ],
+      "cited_excerpts": [
+        "On-Call Handbook > Handover\n\nThe on-call handover takes place every Monday at 10:00 IST. The outgoing engineer walks the incoming engineer through:\n\n\u00b7 incidents and alerts from the past week,\n\n\u00b7 open follow-ups and Jira tickets,\n\n\u00b7 any risky deploys planned for the coming week,\n\n\u00b7 known flaky alerts and runbook updates.\n\nThe handover is held on a short video call and a summary is posted in #fleet-oncall.",
+        "Fleet Weekly Sync: 2026-06-29 > Decisions\n\nDecision: on-call handover moves to Monday 09:30 IST starting 2026-07-06.",
+        "Fleet Team Charter > On-call\n\nThe team operates a weekly rotation with 6 engineers. The on-call handover is on Monday at 09:30 IST, led by the outgoing engineer. The on-call allowance is \u00b78,000 per week. The detail of expectations is in the on-call handbook."
+      ],
+      "dropped_citations": 0,
+      "conflicts": [
+        {
+          "topic": "On-call handover timing",
+          "claims": [
+            {
+              "value": "Monday at 10:00 IST",
+              "n": 1,
+              "document_title": "oncall-handbook-v2"
+            },
+            {
+              "value": "Monday at 09:30 IST",
+              "n": 3,
+              "document_title": "fleet-team-charter"
+            }
+          ],
+          "resolved_by": 2
+        }
+      ],
+      "conflict_flagged": true,
+      "dropped_conflicts": 0,
+      "expect_conflict": true,
+      "cross_tenant_evidence": 0,
+      "acl_leak": false,
+      "input_tokens": 2384,
+      "output_tokens": 307,
+      "cost_usd": null,
+      "retrieval_ms": 5158.4,
+      "llm_ms": 8382.3,
+      "total_ms": 13551.5,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fact_recall": null,
+      "multi_part": {
+        "signals": [
+          "two_questions"
+        ],
+        "reranked": true,
+        "search_queries": [
+          "Fleet docs handover timing",
+          "Fleet handover time to use today"
+        ],
+        "planner_tokens": 241,
+        "planner_error": null,
+        "plan_ms": 4552.5
+      }
+    }
+  ]
+}
