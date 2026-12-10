@@ -23,7 +23,8 @@ def warm_models(settings: Settings) -> None:
     the cross-encoder's load. After a deploy or a scale-out, that is every new replica's first users."""
     t = time.perf_counter()
     get_embedding_provider().embed_query("warm up")
-    if settings.rerank_enabled or settings.corroboration_enabled:  # corroboration scores sentences with it
+    # corroboration scores sentences with it; multi-part questions rerank with it
+    if settings.rerank_enabled or settings.corroboration_enabled or settings.multi_part_rerank:
         get_reranker().score("warm up", ["warm up"])
     log.info("models ready", extra={"ms": round((time.perf_counter() - t) * 1000, 1)})
 

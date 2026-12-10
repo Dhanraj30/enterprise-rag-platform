@@ -102,6 +102,17 @@ class Settings(BaseSettings):
     # model can see when they disagree (app/retrieval/corroborate.py, note 08). Costs a cross-encoder pass over
     # short sentences + one hybrid search; no LLM call.
     corroboration_enabled: bool = True
+    # Multi-part questions (M6, app/generation/planner.py, note 14). A regex gate flags questions that ask several
+    # things ("… and what …", "compare …", "longer than …"). For those only:
+    #   multi_part_rerank  re-order the candidates with the cross-encoder, so the passage for each part can reach
+    #                      the evidence (no LLM; one rerank pass ≈ 230 ms p50 on a laptop, far more at 0.1 CPU)
+    #   query_planner      off | auto (an LLM splits flagged questions into sub-queries, each searched, merged)
+    #                      | always (every question goes to the planner; for experiments)
+    # Measured (47 flagged golden questions, 2026-12-10): rerank correctness 0.830 → 0.883, fact recall 0.864 → 0.955,
+    # +189 ms p50 prepare; the planner on top: same 0.883, +2.5 s p50, ~240 tokens/question → off by default.
+    multi_part_rerank: bool = True
+    query_planner: Literal["off", "auto", "always"] = "off"
+    planner_max_queries: int = 3
 
     # Generation / context engineering
     max_context_tokens: int = 3000  # evidence budget handed to the model

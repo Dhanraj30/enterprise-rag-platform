@@ -36,6 +36,8 @@ services:
         value: "1"
       - key: CORROBORATION_ENABLED # skips the cross-encoder: less memory and CPU, fewer conflicts detected
         value: "false"
+      - key: MULTI_PART_RERANK # same model, so it stays unloaded; multi-part questions lose their rerank (note 14)
+        value: "false"
       # --- if `SELECT extversion FROM pg_extension WHERE extname='vector'` shows < 0.8, set this to "" ---
       - key: HNSW_ITERATIVE_SCAN
         value: strict_order

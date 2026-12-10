@@ -65,6 +65,7 @@ from app.schemas import (
     ConflictOut,
     ContextTraceOut,
     ExcludedOut,
+    MultiPartOut,
 )
 
 router = APIRouter(tags=["ask"])
@@ -123,6 +124,19 @@ async def _cached(
     return key, AskResponse(**hit)
 
 
+def _multi_part(r: AnswerResult) -> MultiPartOut | None:
+    p = r.plan
+    if not (p.signals or p.queries or p.error):
+        return None
+    return MultiPartOut(
+        signals=p.signals,
+        reranked=p.reranked,
+        search_queries=p.queries,
+        planner_tokens=p.input_tokens + p.output_tokens,
+        planner_error=p.error,
+    )
+
+
 def to_response(r: AnswerResult) -> AskResponse:
     return AskResponse(
         question=r.question,
@@ -167,6 +181,7 @@ def to_response(r: AnswerResult) -> AskResponse:
             excluded=[ExcludedOut(document_title=x.document_title, reason=x.reason) for x in r.context.excluded],
             budget_tokens=r.context.budget_tokens,
             used_tokens=r.context.used_tokens,
+            multi_part=_multi_part(r),
         ),
         provider=r.provider,
         model=r.model,
@@ -230,7 +245,10 @@ async def ask_stream(tenant: AskLimitedTenant, session: DbSession, body: AskRequ
     if hit is not None:
         return _replay(hit)
 
-    prep = await prepare_answer(session, tenant, body.question, mode=body.mode, top_k=body.top_k)  # type: ignore[arg-type]
+    try:  # the query planner (if on) checks the budget before its own LLM call
+        prep = await prepare_answer(session, tenant, body.question, mode=body.mode, top_k=body.top_k, llm=llm)  # type: ignore[arg-type]
+    except BudgetExceeded as e:
+        raise _http_error(e) from e
     if isinstance(prep, AnswerResult):  # weak-evidence gate: no LLM call, already logged
         response = to_response(prep)
         if not body.include_trace:

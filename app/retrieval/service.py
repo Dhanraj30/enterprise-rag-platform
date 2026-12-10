@@ -92,13 +92,8 @@ async def search(
             candidates = dense
 
         if rerank and candidates:
-            with tracing.span("retrieve.rerank", timings) as sp:
-                candidates = candidates[:pool]  # hybrid can fuse up to 2×pool unique chunks; cost is linear in count
-                sp.set_attribute("candidates", len(candidates))
-                scores = await asyncio.to_thread(reranker.score, query, [c.text for c in candidates])
-                for cand, s in zip(candidates, scores, strict=True):
-                    cand.score = s
-                candidates.sort(key=lambda c: c.score, reverse=True)
+            # hybrid can fuse up to 2×pool unique chunks; the cross-encoder's cost is linear in count
+            candidates = await rerank_candidates(reranker, query, candidates[:pool], timings)
         root.set_attributes(
             {
                 "candidates": len(candidates),
@@ -114,6 +109,21 @@ async def search(
         latency_ms=(time.perf_counter() - t0) * 1000,
         timings_ms=timings,
     )
+
+
+async def rerank_candidates(
+    reranker: Reranker, query: str, candidates: list[Candidate], timings: dict[str, float]
+) -> list[Candidate]:
+    """Cross-encoder re-scoring: each candidate's score becomes the model's logit for (query, text), best first.
+    Callers cut the list first (cost is linear in its length). Also used on its own for multi-part questions
+    (generation/service.py), AFTER the weak-evidence gate has seen the fused scores: logits can be negative and
+    would trip a gate calibrated for RRF scores."""
+    with tracing.span("retrieve.rerank", timings) as sp:
+        sp.set_attribute("candidates", len(candidates))
+        scores = await asyncio.to_thread(reranker.score, query, [c.text for c in candidates])
+        for cand, score in zip(candidates, scores, strict=True):
+            cand.score = score
+        return sorted(candidates, key=lambda c: c.score, reverse=True)
 
 
 def _distinct_docs(hits: list[Candidate]) -> int:

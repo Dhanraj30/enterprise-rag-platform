@@ -1,7 +1,8 @@
 """Answer a question with citations, or abstain.
 
-    retrieve (hybrid) → weak-evidence gate → corroborate (second pass on the answer sentence) → assemble context
-    → LLM → parse JSON → validate citations + conflicts → abstain if unsupported → log the query
+    retrieve (hybrid) → weak-evidence gate → multi-part handling (rerank / planner sub-queries, planner.py)
+    → corroborate (second pass on the answer sentence) → assemble context → LLM → parse JSON
+    → validate citations + conflicts → abstain if unsupported → log the query
 
 Two abstention paths, on purpose:
 - *Before* the LLM: no hits, or the best reranker score is below `abstain_min_score`. Costs zero tokens and is
@@ -18,7 +19,6 @@ different documents, with values that actually differ. Anything else is dropped 
 what stops "both documents say 24 days" from being shown as a disagreement.
 """
 
-import json
 import logging
 import re
 import time
@@ -34,12 +34,13 @@ from app.config import Settings, get_settings
 from app.embeddings import get_embedding_provider
 from app.generation.context import ContextTrace, assemble, render_evidence
 from app.generation.guard import contacts_in, leaks_instructions, new_boundary, sanitize_links, scan_injection
+from app.generation.planner import QueryPlan, merge_interleaved, multi_part_signals, plan_queries
 from app.generation.prompts import SYSTEM_PROMPT, build_user_prompt
-from app.llm import LLMError, LLMProvider, LLMResult, estimate_cost_usd, traced_complete
+from app.llm import LLMError, LLMProvider, LLMResult, estimate_cost_usd, parse_model_json, traced_complete
 from app.models import QueryLog
 from app.rerank import get_reranker
 from app.retrieval.corroborate import Corroboration, corroborate
-from app.retrieval.service import Mode, search
+from app.retrieval.service import CANDIDATE_POOL, Mode, rerank_candidates, search
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +53,6 @@ class BudgetExceeded(RuntimeError):
         self.used, self.limit = used, limit
 
 
-_JSON_BLOCK = re.compile(r"\{.*\}", re.S)
 _CITE = re.compile(r"\[(\d+)\]")
 _NUM = re.compile(r"\d+")
 _ALNUM = re.compile(r"[a-z]+")
@@ -107,6 +107,7 @@ class AnswerResult:
     hits_considered: int = 0
     best_score: float | None = None
     corroboration: Corroboration | None = None
+    plan: QueryPlan = field(default_factory=QueryPlan)  # multi-part handling (M6, note 14)
     raw_model_output: str | None = None
     timings: dict[str, float] = field(default_factory=dict)
     conflicts: list[Conflict] = field(default_factory=list)
@@ -117,27 +118,6 @@ class AnswerResult:
 
 NO_EVIDENCE_ANSWER = "I could not find sufficient evidence in the documents available to you to answer this question."
 RETRY_ANSWER = "I could not produce a reliable answer this time. Please try again."  # truncated / unparseable output
-
-
-def parse_model_json(text: str) -> dict | None:
-    """Tolerant JSON extraction: models sometimes wrap JSON in prose or code fences."""
-    text = text.strip()
-    if text.startswith("```"):
-        text = text.strip("`")
-        text = text[4:] if text.lower().startswith("json") else text
-    try:
-        obj = json.loads(text)
-        return obj if isinstance(obj, dict) else None
-    except json.JSONDecodeError:
-        pass
-    m = _JSON_BLOCK.search(text)
-    if not m:
-        return None
-    try:
-        obj = json.loads(m.group(0))
-        return obj if isinstance(obj, dict) else None
-    except json.JSONDecodeError:
-        return None
 
 
 def validate_citations(raw: list, answer_text: str, trace: ContextTrace) -> tuple[list[Citation], list[int]]:
@@ -252,6 +232,7 @@ class PreparedAnswer:
     timings: dict[str, float]
     corroboration: Corroboration | None
     t0: float  # perf_counter at the start, for total_ms
+    plan: QueryPlan = field(default_factory=QueryPlan)  # multi-part handling (M6); tokens count toward usage
 
 
 async def prepare_answer(
@@ -261,11 +242,18 @@ async def prepare_answer(
     *,
     mode: Mode = "hybrid",
     top_k: int = 8,
+    llm: LLMProvider | None = None,
 ) -> PreparedAnswer | AnswerResult:
     """Retrieve and build the prompt. Returns a finished AnswerResult (already logged) when the weak-evidence gate
-    abstains without calling the LLM; otherwise a PreparedAnswer ready for complete() or stream()."""
+    abstains without calling the LLM; otherwise a PreparedAnswer ready for complete() or stream().
+    `llm` is only used by the query planner (QUERY_PLANNER); without it no question is planned."""
     s = get_settings()
     t0 = time.perf_counter()
+    fetch = max(top_k * 3, 12)  # over-fetch: per-document cap + dedupe still leave top_k pieces
+    plan = QueryPlan(signals=multi_part_signals(question))
+    # Multi-part questions get a cross-encoder pass (note 14) unless every search is reranked anyway. It runs after
+    # the gate below, so fetch the whole candidate pool unreranked first: the gate's threshold is for fused scores.
+    focus = bool(plan.signals) and s.multi_part_rerank and not s.rerank_enabled
 
     # 1. retrieve
     res = await search(
@@ -275,8 +263,8 @@ async def prepare_answer(
         embedder=get_embedding_provider(),
         reranker=get_reranker(),
         mode=mode,
-        top_k=max(top_k * 3, 12),  # over-fetch: per-document cap + dedupe still leave top_k pieces
-        rerank=None,  # server default (RERANK_ENABLED, measured off)
+        top_k=max(fetch, CANDIDATE_POOL) if focus else fetch,
+        rerank=False if focus else None,  # None = server default (RERANK_ENABLED, measured off)
     )
     retrieval_ms = res.latency_ms
     best = res.hits[0].score if res.hits else None
@@ -309,6 +297,38 @@ async def prepare_answer(
         await log_query(session, tenant, result, mode)
         return result
 
+    # 2b. multi-part questions: rerank (no LLM), and/or plan sub-queries (LLM) and interleave their results
+    hits = res.hits
+    if focus:
+        hits = (await rerank_candidates(get_reranker(), question, hits, res.timings_ms))[:fetch]
+        retrieval_ms += res.timings_ms["rerank"]
+    if llm is not None and s.query_planner != "off" and (plan.signals or s.query_planner == "always"):
+        await check_budget(tenant)  # the planner spends tokens too
+        plan = await plan_queries(llm, question, mode=s.query_planner, max_queries=s.planner_max_queries)
+        await cache.add_tokens(tenant.tenant_id, plan.input_tokens + plan.output_tokens)  # counted even if answer fails
+        res.timings_ms["plan"] = plan.ms
+        retrieval_ms += plan.ms
+        if plan.queries:
+            with tracing.span("rag.subqueries", res.timings_ms, queries=len(plan.queries)):
+                sub_lists = [
+                    (
+                        await search(
+                            session,
+                            tenant,
+                            q,  # same tenant session: RLS + ACL filters apply to every sub-query
+                            embedder=get_embedding_provider(),
+                            reranker=get_reranker(),
+                            mode=mode,
+                            top_k=fetch,
+                            rerank=True if focus else None,
+                        )
+                    ).hits
+                    for q in plan.queries
+                ]
+            hits = merge_interleaved(hits, sub_lists)
+            retrieval_ms += res.timings_ms["subqueries"]
+    plan.reranked = focus
+
     # 3. corroboration: a second pass for other sources that state the same fact (so disagreements are visible)
     corr: Corroboration | None = None
     if s.corroboration_enabled:
@@ -317,7 +337,7 @@ async def prepare_answer(
                 session,
                 tenant,
                 question,
-                res.hits,
+                hits,
                 embedder=get_embedding_provider(),
                 reranker=get_reranker(),
                 first_pass_top=top_k,
@@ -329,7 +349,7 @@ async def prepare_answer(
     # 4. context assembly + prompt
     with tracing.span("rag.assemble", budget_tokens=s.max_context_tokens) as sp:
         trace = assemble(
-            res.hits,
+            hits,
             max_tokens=s.max_context_tokens,
             max_items=top_k,
             max_per_document=s.max_chunks_per_document,
@@ -349,11 +369,12 @@ async def prepare_answer(
         trace=trace,
         user_prompt=build_user_prompt(question, render_evidence(trace), today, new_boundary()),
         retrieval_ms=retrieval_ms,
-        hits_considered=len(res.hits),
+        hits_considered=len(hits),
         best_score=best,
         timings=res.timings_ms,
         corroboration=corr,
         t0=t0,
+        plan=plan,
     )
 
 
@@ -434,6 +455,9 @@ def _validate(s: Settings, prep: PreparedAnswer, llm_result: LLMResult) -> Answe
         if not answer_text.strip():  # never show a blank answer (Gemini abstains with "answer": "": 17 of 41 times)
             answer_text = NO_EVIDENCE_ANSWER if abstain_reason == "model_abstained" else RETRY_ANSWER
 
+    # usage of the whole question: the answer call plus the planner's call (same provider), if it ran
+    input_tokens = llm_result.input_tokens + prep.plan.input_tokens
+    output_tokens = llm_result.output_tokens + prep.plan.output_tokens
     return AnswerResult(
         question=prep.question,
         answer=answer_text,
@@ -445,9 +469,9 @@ def _validate(s: Settings, prep: PreparedAnswer, llm_result: LLMResult) -> Answe
         context=trace,
         provider=llm_result.provider,
         model=llm_result.model,
-        input_tokens=llm_result.input_tokens,
-        output_tokens=llm_result.output_tokens,
-        cost_usd=estimate_cost_usd(s, llm_result.provider, llm_result.input_tokens, llm_result.output_tokens),
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cost_usd=estimate_cost_usd(s, llm_result.provider, input_tokens, output_tokens),
         retrieval_ms=prep.retrieval_ms,
         llm_ms=llm_result.latency_ms,
         total_ms=(time.perf_counter() - prep.t0) * 1000,
@@ -456,6 +480,7 @@ def _validate(s: Settings, prep: PreparedAnswer, llm_result: LLMResult) -> Answe
         raw_model_output=llm_result.text,
         timings=prep.timings,
         corroboration=prep.corroboration,
+        plan=prep.plan,
         conflicts=conflicts,
         dropped_conflicts=dropped_conflicts,
         flagged_evidence=[e.n for e in trace.included if e.flags],
@@ -482,6 +507,8 @@ async def abandon_answer(
     input_tokens = (len(SYSTEM_PROMPT) + len(prep.user_prompt)) // 4
     output_tokens = (len(partial_text) + reasoning_chars) // 4
     await cache.add_tokens(tenant.tenant_id, input_tokens + output_tokens)
+    input_tokens += prep.plan.input_tokens  # the planner's own tokens were added to the budget when it ran
+    output_tokens += prep.plan.output_tokens
     result = AnswerResult(
         question=prep.question,
         answer="",
@@ -503,6 +530,7 @@ async def abandon_answer(
         best_score=prep.best_score,
         timings=prep.timings,
         corroboration=prep.corroboration,
+        plan=prep.plan,
     )
     await log_query(session, tenant, result, prep.mode)
 
@@ -523,7 +551,7 @@ async def answer_question(
     top_k: int = 8,
 ) -> AnswerResult:
     """retrieve → gate → corroborate → assemble → LLM → validate → log (non-streaming)."""
-    prep = await prepare_answer(session, tenant, question, mode=mode, top_k=top_k)
+    prep = await prepare_answer(session, tenant, question, mode=mode, top_k=top_k, llm=llm)
     if isinstance(prep, AnswerResult):
         return prep  # gate abstention, already logged
     await check_budget(tenant)

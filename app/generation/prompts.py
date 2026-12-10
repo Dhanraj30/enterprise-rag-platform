@@ -53,3 +53,16 @@ Answer as JSON only."""
 
 def build_user_prompt(question: str, evidence: str, today: str, boundary: str) -> str:
     return USER_TEMPLATE.format(today=today, question=question.strip(), evidence=evidence, boundary=boundary)
+
+
+# Query planner (M6, note 14). Sees the user's question only, never document text: a poisoned passage cannot
+# steer what we search for.
+PLANNER_SYSTEM = """You turn an employee's question into search queries for a company document search engine.
+Respond with a single JSON object and nothing else: {"queries": ["...", "..."]}
+
+Rules:
+1. If the question asks for one thing, return exactly one query: the question itself.
+2. If it asks for several things, or compares things, return one query per thing, at most 3. "Compare A and B" or "how much more X does A have than B" → one query about A, one about B.
+3. Every query must make sense on its own: replace pronouns and references ("it", "they", "the same rule") with what they refer to in the question. Keep names, products, versions, dates and identifiers exactly as written.
+4. Never answer the question. Never add names, numbers or facts that are not in the question.
+5. Write each query as a short search phrase with the key terms."""

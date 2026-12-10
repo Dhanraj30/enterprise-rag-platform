@@ -49,6 +49,30 @@ _WORD = re.compile(r"[a-z0-9]+")
 _EVIDENCE = re.compile(r"^\[(\d+)\]\s+(.*?)\n(.*?)(?=\n\[\d+\]\s|\Z)", re.S | re.M)
 
 
+_JSON_BLOCK = re.compile(r"\{.*\}", re.S)
+
+
+def parse_model_json(text: str) -> dict | None:
+    """Tolerant JSON extraction: models sometimes wrap JSON in prose or code fences."""
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        text = text[4:] if text.lower().startswith("json") else text
+    try:
+        obj = json.loads(text)
+        return obj if isinstance(obj, dict) else None
+    except json.JSONDecodeError:
+        pass
+    m = _JSON_BLOCK.search(text)
+    if not m:
+        return None
+    try:
+        obj = json.loads(m.group(0))
+        return obj if isinstance(obj, dict) else None
+    except json.JSONDecodeError:
+        return None
+
+
 class LLMError(RuntimeError):
     pass
 

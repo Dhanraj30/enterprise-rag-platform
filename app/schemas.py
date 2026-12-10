@@ -124,12 +124,24 @@ class ExcludedOut(BaseModel):
     reason: str
 
 
+class MultiPartOut(BaseModel):
+    """How a question that looks multi-part was searched (M6, note 14). No question or document text beyond the
+    planner's sub-queries, which are derived from the caller's own question."""
+
+    signals: list[str]  # names of the gate patterns the question matched (planner.MULTI_PART_SIGNALS)
+    reranked: bool  # its candidates got a cross-encoder pass (MULTI_PART_RERANK)
+    search_queries: list[str] = []  # planner sub-queries, each searched separately (QUERY_PLANNER)
+    planner_tokens: int = 0  # included in usage
+    planner_error: str | None = None  # the planner failed: only the question itself was searched
+
+
 class ContextTraceOut(BaseModel):
     included: list[int]
     included_titles: list[str]
     excluded: list[ExcludedOut]
     budget_tokens: int
     used_tokens: int
+    multi_part: MultiPartOut | None = None  # None: one-part question (default: older cached answers still load)
 
 
 class AskResponse(BaseModel):
